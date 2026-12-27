@@ -1,0 +1,1024 @@
+#!/usr/bin/env python3
+"""Habit-Evolver: Local Adaptive Self-Evolution Engine for AI Coding & Office Agents.
+
+Zero external dependencies (Python 3.10+ standard library only).
+100% local & privacy-safe: never transmits user transcripts, files, or habits
+to any external server.
+
+Core design:
+1. Adaptive Domain Taxonomy: starts with clean universal core domains
+   (`format_deliverable`, `structure_and_logic`, `tone_and_taboos`, `general`)
+   plus optional industry presets (`finance-primary-market`, `academic-research`,
+   `product-engineering`), and supports dynamically adding custom domains
+   (`add-domain`) or auto-bootstrapping domain hints from local workspace names
+   (`bootstrap`) so the skill adapts to ANY user's actual profession.
+2. Mixed Chinese/English BM25 Retrieval (`recall`): loads only the habits
+   relevant to the current task + matching hard rules (preventing context bloat).
+3. Pre-Delivery Self-Check (`checklist`): generates a concrete verification
+   checklist from active habits before handing deliverables to the user.
+4. Anti-Bloat & 2-Strike Promotion (`add`): merges near-duplicate requirements
+   within the same domain, increments `repeat_count`, and automatically promotes
+   any requirement corrected >= 2 times to `priority="hard"`.
+5. Local Multi-Agent Transcript Mining (`mine-daily`): read-only scans recent
+   local Antigravity, Codex, and Claude Code JSONL transcripts, redacts PII &
+   credentials (API keys, JWTs, phones, bank cards, ID cards, emails), clusters
+   recurring correction signals, and writes a reviewable daily staging digest
+   (`staging/daily_digest_YYYY-MM-DD.md`).
+6. Safe Stage-then-Adopt (`adopt`) with automatic versioned snapshots (`backups/`)
+   and one-command rollback (`rollback`).
+7. Cross-Platform Daily Scheduling (`install-schedule` / `uninstall-schedule`):
+   macOS LaunchAgent (`launchd`, runs missed jobs on wake) or Linux `crontab`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import math
+import os
+import pathlib
+import platform
+import re
+import shutil
+import subprocess
+import sys
+from collections import Counter
+from typing import Any
+
+
+CORE_DOMAINS: dict[str, dict[str, Any]] = {
+    "format_deliverable": {
+        "title": "文件成品与格式排版（Format & Deliverables）",
+        "keywords": [
+            "word", "docx", "pdf", "ppt", "pptx", "excel", "xlsx", "csv",
+            "表格", "字体", "字号", "行距", "对齐", "页边距", "标题", "编号",
+            "小数", "单位", "亿元", "万元", "图表", "配色", "目录", "排版", "format", "layout", "table",
+        ],
+    },
+    "structure_and_logic": {
+        "title": "内容结构与论证逻辑（Structure & Logic）",
+        "keywords": [
+            "结构", "大纲", "结论先行", "逻辑", "框架", "摘要", "总结", "对比",
+            "风险提示", "依据", "论据", "层级", "章节", "outline", "summary", "structure",
+        ],
+    },
+    "tone_and_taboos": {
+        "title": "表达语气、用词与禁忌（Tone & Taboos）",
+        "keywords": [
+            "语气", "口吻", "官方", "啰嗦", "精简", "克制", "专业", "套话",
+            "破折号", "引号", "称呼", "落款", "翻译", "禁忌", "ai味", "tone", "concise", "style",
+        ],
+    },
+    "general": {
+        "title": "通用工作流与协作习惯（General Workflow）",
+        "keywords": ["流程", "步骤", "确认", "清单", "习惯", "提醒", "workflow", "checklist"],
+    },
+}
+
+BUILTIN_PRESETS: dict[str, dict[str, dict[str, Any]]] = {
+    "general": {},
+    "finance-primary-market": {
+        "financial_report": {
+            "title": "金融报告与行业研究（Financial Reports & Research）",
+            "keywords": [
+                "财报", "研报", "金融报告", "估值", "dcf", "pe", "pb", "ev/ebitda",
+                "营收", "净利", "毛利", "现金流", "财务", "宏观", "债券", "利率", "投研", "行研",
+            ],
+        },
+        "real_estate": {
+            "title": "房产与不动产分析（Real Estate & Property Analysis）",
+            "keywords": [
+                "房产", "地产", "不动产", "楼盘", "住宅", "商业地产", "写字楼",
+                "租金", "回报率", "拿地", "土拍", "容积率", "去化", "房价", "物业", "reits", "cap rate",
+            ],
+        },
+        "primary_market": {
+            "title": "金融一级市场（Primary Market · PE/VC/M&A/DD）",
+            "keywords": [
+                "一级市场", "募投管退", "尽调", "dd", "投决", "ic", "bp", "融资",
+                "股权", "并购", "m&a", "估值逻辑", "对赌", "退出", "赛道", "标的", "创投", "私募", "pe/vc",
+            ],
+        },
+    },
+    "academic-research": {
+        "academic_paper": {
+            "title": "学术论文与审稿返修（Academic Papers & Peer Review）",
+            "keywords": [
+                "论文", "sci", "摘要", "引言", "实验", "消融", "引文", "参考文献",
+                "审稿", "rebuttal", "latex", "manuscript", "ablation", "baseline",
+            ],
+        },
+        "experiment_code": {
+            "title": "科研代码与数据可复现（Research Code & Reproducibility）",
+            "keywords": [
+                "仿真", "算法", "训练", "随机种子", "原始数据", "复现", "日志",
+                "benchmark", "seed", "reproducibility", "dataset",
+            ],
+        },
+    },
+    "product-engineering": {
+        "product_spec": {
+            "title": "产品方案与需求文档（PRD & Product Strategy）",
+            "keywords": ["prd", "需求", "用户画像", "竞品", "指标", "roadmap", "上线", "转化率"],
+        },
+        "software_engineering": {
+            "title": "软件工程与代码规范（Software Engineering & QA）",
+            "keywords": ["代码", "接口", "api", "测试", "重构", "性能", "前端", "后端", "架构", "bug"],
+        },
+    },
+}
+
+TOKEN_RE = re.compile(r"[a-z0-9_]+|[\u4e00-\u9fff]", re.I)
+
+CORRECTION_CUES = (
+    re.compile(r"(以后|下次|每次|所有|一律|统一|必须|务必|记住|记下来|养成习惯)"),
+    re.compile(r"(不要再|别再|千万别|严禁|避免|去掉|删掉|不要用|别写|别加)"),
+    re.compile(r"(应该先|先给结论|先写结论|保留[一二两三四\d]位小数|单位用|口径要|格式不对|排版不对|语气太)"),
+    re.compile(r"(之前说过|上次强调|又忘了|又做错|还是不对|重新改|再调一下)"),
+    re.compile(r"\b(always|never|from now on|remember to|stop using|must include|format should|don't use)\b", re.I),
+)
+
+REDACT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("[REDACTED:API_KEY]", re.compile(r"\b(sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{20,}|ghp_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,})\b")),
+    ("[REDACTED:TOKEN]", re.compile(r"\b(Bearer\s+[A-Za-z0-9._-]{20,}|eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,})\b")),
+    ("[REDACTED:PRIVATE_KEY]", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+    ("[REDACTED:PHONE]", re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")),
+    ("[REDACTED:BANK_CARD]", re.compile(r"(?<!\d)\d{16,19}(?!\d)")),
+    ("[REDACTED:ID_NUMBER]", re.compile(r"(?<!\d)\d{17}[\dXx](?!\d)")),
+    ("[REDACTED:EMAIL]", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")),
+)
+
+LAUNCHD_LABEL = "io.github.habit-evolver.daily"
+CRON_MARKER = "# habit-evolver-daily"
+
+
+def default_memory_dir() -> pathlib.Path:
+    env_dir = os.environ.get("HABIT_EVOLVER_DIR")
+    if env_dir:
+        return pathlib.Path(env_dir).expanduser()
+    return pathlib.Path.home() / ".habit-evolver"
+
+
+def today_iso() -> str:
+    return dt.date.today().isoformat()
+
+
+def now_iso() -> str:
+    return dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def tokenize(text: str) -> list[str]:
+    raw = TOKEN_RE.findall(text.lower())
+    tokens = list(raw)
+    for i in range(len(raw) - 1):
+        if "\u4e00" <= raw[i] <= "\u9fff" and "\u4e00" <= raw[i + 1] <= "\u9fff":
+            tokens.append(raw[i] + raw[i + 1])
+    return tokens
+
+
+def redact_sensitive(text: str) -> str:
+    cleaned = text
+    for placeholder, pat in REDACT_PATTERNS:
+        cleaned = pat.sub(placeholder, cleaned)
+    return cleaned
+
+
+def text_similarity(a: str, b: str) -> float:
+    clean_a = re.sub(r"\[REDACTED:[A-Z_]+\]", "", a)
+    clean_b = re.sub(r"\[REDACTED:[A-Z_]+\]", "", b)
+    sa = set(tokenize(clean_a))
+    sb = set(tokenize(clean_b))
+    if not sa or not sb:
+        return 0.0
+    return len(sa & sb) / max(1, len(sa | sb))
+
+
+def _default_domains(preset: str = "general") -> dict[str, dict[str, Any]]:
+    domains = {k: {"title": v["title"], "keywords": list(v["keywords"])} for k, v in CORE_DOMAINS.items()}
+    extra = BUILTIN_PRESETS.get(preset, {})
+    for k, v in extra.items():
+        domains[k] = {"title": v["title"], "keywords": list(v["keywords"])}
+    return domains
+
+
+def load_store(memory_dir: pathlib.Path) -> dict[str, Any]:
+    store_path = memory_dir / "habits_store.json"
+    if store_path.exists():
+        st = json.loads(store_path.read_text(encoding="utf-8"))
+        # Backfill domains schema if loading an older file
+        if "domains" not in st or not isinstance(st["domains"], dict):
+            st["domains"] = _default_domains("general")
+        return st
+    return {
+        "schema_version": 2,
+        "profile_name": "Personal Work Habits & Deliverable Standards",
+        "preset": "general",
+        "updated_at": now_iso(),
+        "version": 1,
+        "domains": _default_domains("general"),
+        "habits": [],
+        "mined_hashes": [],
+    }
+
+
+def infer_domain(text: str, domains: dict[str, dict[str, Any]]) -> str:
+    low = text.lower()
+    best_domain = "general"
+    best_hits = 0
+    for dom_key, meta in domains.items():
+        if dom_key == "general":
+            continue
+        kws = meta.get("keywords", [])
+        hits = sum(1 for kw in kws if kw.lower() in low)
+        if hits > best_hits:
+            best_hits = hits
+            best_domain = dom_key
+    return best_domain
+
+
+def backup_store(memory_dir: pathlib.Path, reason: str) -> pathlib.Path | None:
+    store_path = memory_dir / "habits_store.json"
+    if not store_path.exists():
+        return None
+    bdir = memory_dir / "backups"
+    bdir.mkdir(parents=True, exist_ok=True)
+    ts = dt.datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    safe_reason = re.sub(r"[^a-zA-Z0-9_-]+", "_", reason)[:30]
+    dst = bdir / f"habits_store_{ts}_{safe_reason}.json"
+    shutil.copy2(store_path, dst)
+    backups = sorted(bdir.glob("habits_store_*.json"))
+    for old in backups[:-25]:
+        old.unlink(missing_ok=True)
+    return dst
+
+
+def save_and_render(memory_dir: pathlib.Path, store: dict[str, Any]) -> None:
+    memory_dir.mkdir(parents=True, exist_ok=True)
+    store["updated_at"] = now_iso()
+    (memory_dir / "habits_store.json").write_text(
+        json.dumps(store, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+
+    domains: dict[str, dict[str, Any]] = store.get("domains", _default_domains("general"))
+    active_habits = [h for h in store.get("habits", []) if not h.get("archived")]
+
+    lines = [
+        f"# {store.get('profile_name', '个人工作习惯与成品偏好库')}",
+        "",
+        f"> **最后更新**：{store['updated_at']} ｜ **版本**：v{store.get('version', 1)} ｜ **当前预设**：`{store.get('preset', 'general')}`",
+        "> **隐私说明**：本文件 100% 保存在你本机目录，可随时查阅或修改；Agent 每次开工前自动按工作场景召回，交稿前逐条自检。",
+        "",
+    ]
+
+    # Put domain-specific sections first, then core formatting/tone/general
+    core_order = ["format_deliverable", "structure_and_logic", "tone_and_taboos", "general"]
+    custom_keys = [k for k in domains.keys() if k not in core_order]
+    ordered_keys = custom_keys + [k for k in core_order if k in domains]
+
+    for dom_key in ordered_keys:
+        meta = domains[dom_key]
+        lines.extend([f"## {meta.get('title', dom_key)} (`{dom_key}`)", ""])
+        dom_items = [h for h in active_habits if h.get("domain") == dom_key]
+        dom_items.sort(key=lambda x: (0 if x.get("priority") == "hard" else 1, -int(x.get("repeat_count", 1)), x.get("id", "")))
+        if not dom_items:
+            lines.append("- （暂无条目：在对话中提出要求并确认，或等待每日自动学习沉淀）")
+        for h in dom_items:
+            badge = "🔴 硬规矩" if h.get("priority") == "hard" else "🟡 偏好"
+            src = "人工确认" if h.get("source") == "manual" else "每日学习采纳"
+            rep = int(h.get("repeat_count", 1))
+            chk = f"  \n  *交稿自检标准*：{h['check_rule']}" if h.get("check_rule") else ""
+            ex = f"  \n  *反例/避坑*：{h['anti_pattern']}" if h.get("anti_pattern") else ""
+            lines.append(
+                f"- **[{h['id']}] {badge}｜{h['title']}**（触发 {rep} 次｜{src}｜范围：`{h.get('scope', 'global')}`）  \n"
+                f"  *具体要求*：{h['rule']}{chk}{ex}"
+            )
+        lines.append("")
+
+    (memory_dir / "work_habits.md").write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
+
+
+def init_or_bootstrap(
+    memory_dir: pathlib.Path,
+    preset: str = "auto",
+    profile_name: str | None = None,
+    extra_roots: list[pathlib.Path] | None = None,
+    preset_file: pathlib.Path | None = None,
+) -> dict[str, Any]:
+    """Initialize store; when preset=='auto', auto-detects best domain packs from local recent sessions."""
+    store = load_store(memory_dir)
+    detected_presets: list[str] = []
+
+    if preset_file and preset_file.exists():
+        pdata = json.loads(preset_file.read_text(encoding="utf-8"))
+        for dk, dv in pdata.get("domains", {}).items():
+            store["domains"][dk] = {"title": dv["title"], "keywords": list(dv.get("keywords", []))}
+        store["preset"] = pdata.get("name", preset_file.stem)
+        detected_presets.append(store["preset"])
+    elif preset == "auto":
+        # Lightweight local read-only scan of recent transcripts to detect user's work domains
+        files = discover_transcript_files(extra_roots=extra_roots, lookback_hours=168)
+        sample_blob = "\n".join(
+            msg for fp in files[:12] for msg in _extract_user_texts_from_jsonl(fp)[:30]
+        ).lower()
+        for pname, pdomains in BUILTIN_PRESETS.items():
+            if pname == "general":
+                continue
+            hits = sum(
+                1 for meta in pdomains.values() for kw in meta.get("keywords", []) if kw.lower() in sample_blob
+            )
+            if hits >= 2:
+                detected_presets.append(pname)
+                for dk, dv in pdomains.items():
+                    store["domains"].setdefault(dk, {"title": dv["title"], "keywords": list(dv["keywords"])})
+        store["preset"] = "+".join(detected_presets) if detected_presets else "general"
+    else:
+        if preset not in BUILTIN_PRESETS:
+            raise ValueError(f"Unknown preset '{preset}'. Choose from: auto, {', '.join(BUILTIN_PRESETS)}")
+        for dk, dv in BUILTIN_PRESETS[preset].items():
+            store["domains"].setdefault(dk, {"title": dv["title"], "keywords": list(dv["keywords"])})
+        store["preset"] = preset
+        detected_presets.append(preset)
+
+    if profile_name:
+        store["profile_name"] = profile_name
+
+    save_and_render(memory_dir, store)
+    return {
+        "status": "INITIALIZED",
+        "memory_dir": str(memory_dir),
+        "preset": store["preset"],
+        "detected_presets": detected_presets,
+        "domains": list(store["domains"].keys()),
+        "habits_count": len(store["habits"]),
+    }
+
+
+def add_custom_domain(memory_dir: pathlib.Path, key: str, title: str, keywords: list[str]) -> dict[str, Any]:
+    clean_key = re.sub(r"[^a-z0-9_]+", "_", key.strip().lower()).strip("_")
+    if not clean_key:
+        raise ValueError("Domain key must contain ASCII letters or digits.")
+    store = load_store(memory_dir)
+    backup_store(memory_dir, f"add_domain_{clean_key}")
+    existing = store["domains"].get(clean_key, {"title": title.strip(), "keywords": []})
+    existing["title"] = title.strip() or existing["title"]
+    existing["keywords"] = sorted(set(existing.get("keywords", [])) | {k.strip().lower() for k in keywords if k.strip()})
+    store["domains"][clean_key] = existing
+    save_and_render(memory_dir, store)
+    return {"status": "OK", "domain": clean_key, "meta": existing}
+
+
+def add_or_reinforce_habit(
+    memory_dir: pathlib.Path,
+    *,
+    domain: str,
+    title: str,
+    rule: str,
+    check_rule: str = "",
+    anti_pattern: str = "",
+    priority: str = "preference",
+    scope: str = "global",
+    source: str = "manual",
+    tags: list[str] | None = None,
+) -> dict[str, Any]:
+    store = load_store(memory_dir)
+    clean_domain = re.sub(r"[^a-z0-9_]+", "_", domain.strip().lower()).strip("_") or "general"
+    # Dynamically register new domain if user introduces a fresh work category
+    if clean_domain not in store["domains"]:
+        store["domains"][clean_domain] = {
+            "title": f"自定义工作分区（{clean_domain}）",
+            "keywords": sorted(set(t.strip().lower() for t in (tags or []) if t.strip()) | {clean_domain}),
+        }
+
+    backup_store(memory_dir, "before_add")
+
+    clean_title = redact_sensitive(title.strip())
+    clean_rule = redact_sensitive(rule.strip())
+    clean_check = redact_sensitive(check_rule.strip())
+    clean_anti = redact_sensitive(anti_pattern.strip())
+    norm_tags = sorted(set(t.strip().lower() for t in (tags or []) if t.strip()))
+
+    matched = None
+    for h in store["habits"]:
+        if h.get("archived"):
+            continue
+        if h.get("domain") == clean_domain:
+            sim_t = text_similarity(h["title"], clean_title)
+            sim_r = text_similarity(h["rule"], clean_rule)
+            if sim_t >= 0.65 or sim_r >= 0.70 or h["title"].strip().lower() == clean_title.lower():
+                matched = h
+                break
+
+    if matched is not None:
+        matched["repeat_count"] = int(matched.get("repeat_count", 1)) + 1
+        matched["rule"] = clean_rule
+        if clean_check:
+            matched["check_rule"] = clean_check
+        if clean_anti:
+            matched["anti_pattern"] = clean_anti
+        matched["tags"] = sorted(set(matched.get("tags", [])) | set(norm_tags))
+        matched["updated_at"] = today_iso()
+        if priority == "hard" or matched["repeat_count"] >= 2:
+            matched["priority"] = "hard"
+            matched["promoted_notice"] = True
+        action = "reinforced"
+        entry = matched
+    else:
+        hid = f"HB-{len(store['habits']) + 1:03d}"
+        entry = {
+            "id": hid,
+            "domain": clean_domain,
+            "title": clean_title,
+            "rule": clean_rule,
+            "check_rule": clean_check or f"确认成品严格满足：{clean_title}",
+            "anti_pattern": clean_anti,
+            "priority": priority,
+            "scope": scope,
+            "source": source,
+            "tags": norm_tags,
+            "repeat_count": 1,
+            "created_at": today_iso(),
+            "updated_at": today_iso(),
+            "archived": False,
+        }
+        store["habits"].append(entry)
+        action = "created"
+
+    store["version"] = int(store.get("version", 1)) + 1
+    save_and_render(memory_dir, store)
+    return {"action": action, "version": store["version"], "habit": entry}
+
+
+def recall_habits(
+    memory_dir: pathlib.Path,
+    query_text: str,
+    domains: list[str] | None = None,
+    top_k: int = 8,
+    include_all_hard: bool = True,
+) -> dict[str, Any]:
+    store = load_store(memory_dir)
+    active = [h for h in store.get("habits", []) if not h.get("archived")]
+    if not active:
+        return {"count": 0, "target_domains": [], "habits": []}
+
+    target_domains = set(domains or [])
+    if not target_domains and query_text:
+        inferred = infer_domain(query_text, store["domains"])
+        target_domains.add(inferred)
+        target_domains.update({"format_deliverable", "structure_and_logic", "tone_and_taboos", "general"})
+
+    docs: list[tuple[dict[str, Any], list[str]]] = []
+    for h in active:
+        blob = f"{h['title']} {h['rule']} {h.get('check_rule', '')} {h.get('anti_pattern', '')} {' '.join(h.get('tags', []))} {h['domain']}"
+        docs.append((h, tokenize(blob)))
+
+    q_tokens = tokenize(query_text)
+    n_docs = len(docs)
+    avgdl = sum(len(t) for _, t in docs) / max(1, n_docs)
+    df: Counter[str] = Counter()
+    for _, toks in docs:
+        for tok in set(toks):
+            df[tok] += 1
+
+    k1, b = 1.5, 0.75
+    scored: list[tuple[float, dict[str, Any]]] = []
+    for h, toks in docs:
+        tf = Counter(toks)
+        dl = len(toks)
+        score = 0.0
+        for qt in q_tokens:
+            if qt not in tf:
+                continue
+            idf = math.log((n_docs - df[qt] + 0.5) / (df[qt] + 0.5) + 1.0)
+            score += idf * ((tf[qt] * (k1 + 1.0)) / (tf[qt] + k1 * (1.0 - b + b * dl / max(1.0, avgdl))))
+        if h["domain"] in target_domains:
+            score += 1.5
+        if h.get("priority") == "hard":
+            score += 2.0
+        if score > 0 or (include_all_hard and h.get("priority") == "hard" and h["domain"] in target_domains):
+            scored.append((round(score, 4), h))
+
+    scored.sort(key=lambda x: (x[0], int(x[1].get("repeat_count", 1))), reverse=True)
+    selected = [{"score": sc, **h} for sc, h in scored[:top_k]]
+    return {"count": len(selected), "target_domains": sorted(target_domains), "habits": selected}
+
+
+def build_checklist(memory_dir: pathlib.Path, task_desc: str, domains: list[str] | None = None) -> dict[str, Any]:
+    recalled = recall_habits(memory_dir, task_desc, domains=domains, top_k=15, include_all_hard=True)
+    items = []
+    for idx, h in enumerate(recalled["habits"], start=1):
+        items.append({
+            "index": idx,
+            "id": h["id"],
+            "domain": h["domain"],
+            "priority": h["priority"],
+            "title": h["title"],
+            "check_rule": h.get("check_rule") or h["rule"],
+            "anti_pattern": h.get("anti_pattern", ""),
+        })
+    md_lines = [f"# 交稿前个人成品自检清单（任务：{task_desc}）", ""]
+    if not items:
+        md_lines.append("- （当前尚无匹配的已固化习惯条目）")
+    for it in items:
+        tag = "【必检硬规矩】" if it["priority"] == "hard" else "【偏好检查】"
+        md_lines.append(f"- [ ] {tag} **{it['title']}**（`{it['id']}`）：{it['check_rule']}")
+        if it["anti_pattern"]:
+            md_lines.append(f"  - 避坑核查：{it['anti_pattern']}")
+    return {"count": len(items), "items": items, "markdown": "\n".join(md_lines)}
+
+
+def _extract_user_texts_from_jsonl(path: pathlib.Path) -> list[str]:
+    """Read-only parser supporting Antigravity, Codex, and Claude Code JSONL transcripts."""
+    texts: list[str] = []
+    try:
+        raw_lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+    except Exception:
+        return texts
+    for line in raw_lines:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            obj = json.loads(line)
+        except Exception:
+            continue
+        candidates: list[str] = []
+        role = str(obj.get("role") or obj.get("type") or "").lower()
+        if role in {"user", "user_input", "human"}:
+            for k in ("text", "content", "message", "prompt"):
+                v = obj.get(k)
+                if isinstance(v, str) and v.strip():
+                    candidates.append(v)
+                elif isinstance(v, dict) and isinstance(v.get("content"), str):
+                    candidates.append(v["content"])
+                elif isinstance(v, list):
+                    for part in v:
+                        if isinstance(part, dict) and isinstance(part.get("text"), str):
+                            candidates.append(part["text"])
+        payload = obj.get("payload") or obj.get("userInput") or obj.get("user_input")
+        if isinstance(payload, dict):
+            p_role = str(payload.get("role") or payload.get("type") or "").lower()
+            if p_role in {"user", "user_message", ""} and not role.startswith("assistant"):
+                for k in ("text", "content", "message", "userResponse"):
+                    v = payload.get(k)
+                    if isinstance(v, str) and v.strip():
+                        candidates.append(v)
+                    elif isinstance(v, list):
+                        for part in v:
+                            if isinstance(part, dict) and isinstance(part.get("text"), str):
+                                candidates.append(part["text"])
+        for c in candidates:
+            c_clean = c.strip()
+            if not c_clean or len(c_clean) < 6 or len(c_clean) > 1200:
+                continue
+            if c_clean.startswith(("<SYSTEM_MESSAGE>", "<CONTEXT_SUMMARY>", "{")):
+                continue
+            texts.append(c_clean)
+    return texts
+
+
+def discover_transcript_files(extra_roots: list[pathlib.Path] | None = None, lookback_hours: int = 24) -> list[pathlib.Path]:
+    cutoff = dt.datetime.now().timestamp() - lookback_hours * 3600
+    roots: list[pathlib.Path] = list(extra_roots or [])
+    if not roots:
+        home = pathlib.Path.home()
+        for cand in (
+            home / ".gemini/antigravity/brain",
+            home / ".codex/sessions",
+            home / ".codex/archived_sessions",
+            home / ".claude/projects",
+        ):
+            if cand.exists():
+                roots.append(cand)
+
+    found: list[pathlib.Path] = []
+    for root in roots:
+        if not root.exists():
+            continue
+        if root.is_file():
+            if root.stat().st_mtime >= cutoff:
+                found.append(root)
+            continue
+        for p in root.rglob("*.jsonl"):
+            if p.name == "transcript.jsonl" or any(seg in p.parts for seg in ("sessions", "archived_sessions", "projects")):
+                try:
+                    if p.stat().st_mtime >= cutoff:
+                        found.append(p)
+                except OSError:
+                    continue
+    return sorted(set(found))
+
+
+def mine_daily_candidates(
+    memory_dir: pathlib.Path,
+    lookback_hours: int = 24,
+    extra_roots: list[pathlib.Path] | None = None,
+) -> dict[str, Any]:
+    store = load_store(memory_dir)
+    known_hashes = set(store.get("mined_hashes", []))
+    files = discover_transcript_files(extra_roots=extra_roots, lookback_hours=lookback_hours)
+
+    # Also dynamically detect if new builtin domain presets suddenly appear in user's work
+    all_user_text: list[str] = []
+    raw_signals: list[dict[str, Any]] = []
+    for fpath in files:
+        for msg in _extract_user_texts_from_jsonl(fpath):
+            all_user_text.append(msg)
+            for sent in re.split(r"[。\n！？!?]+", msg):
+                s = sent.strip()
+                if len(s) < 8 or len(s) > 260:
+                    continue
+                matched_cues = [m.group(0) for p in CORRECTION_CUES if (m := p.search(s))]
+                if not matched_cues:
+                    continue
+                redacted = redact_sensitive(s)
+                sig_hash = hashlib.sha256(redacted.encode("utf-8")).hexdigest()[:16]
+                if sig_hash in known_hashes:
+                    continue
+                raw_signals.append({
+                    "hash": sig_hash,
+                    "text": redacted,
+                    "cues": sorted(set(matched_cues)),
+                    "source_file": fpath.name,
+                })
+
+    # Adaptive local evolution: auto-unlock relevant domain buckets from user's own recent chats
+    joined_low = "\n".join(all_user_text).lower()
+    newly_unlocked_domains: list[str] = []
+    for pname, pdomains in BUILTIN_PRESETS.items():
+        if pname == "general":
+            continue
+        for dk, dv in pdomains.items():
+            if dk in store["domains"]:
+                continue
+            hits = sum(1 for kw in dv.get("keywords", []) if kw.lower() in joined_low)
+            if hits >= 2:
+                store["domains"][dk] = {"title": dv["title"], "keywords": list(dv["keywords"])}
+                newly_unlocked_domains.append(dk)
+    if newly_unlocked_domains:
+        save_and_render(memory_dir, store)
+
+    for sig in raw_signals:
+        sig["domain"] = infer_domain(sig["text"], store["domains"])
+
+    clusters: list[dict[str, Any]] = []
+    for sig in raw_signals:
+        merged = False
+        for cl in clusters:
+            if cl["domain"] == sig["domain"] and text_similarity(cl["rule"], sig["text"]) >= 0.50:
+                cl["occurrences"] += 1
+                cl["hashes"].append(sig["hash"])
+                merged = True
+                break
+        if not merged:
+            clusters.append({
+                "candidate_id": f"CAND-{len(clusters) + 1:03d}",
+                "domain": sig["domain"],
+                "title": sig["text"][:32] + ("…" if len(sig["text"]) > 32 else ""),
+                "rule": sig["text"],
+                "cues": sig["cues"],
+                "occurrences": 1,
+                "suggested_priority": "hard" if len(sig["cues"]) >= 2 else "preference",
+                "hashes": [sig["hash"]],
+            })
+
+    for cl in clusters:
+        if cl["occurrences"] >= 2:
+            cl["suggested_priority"] = "hard"
+
+    clusters.sort(key=lambda x: (-x["occurrences"], x["domain"]))
+
+    staging_dir = memory_dir / "staging"
+    staging_dir.mkdir(parents=True, exist_ok=True)
+    day = today_iso()
+    cand_json_path = staging_dir / f"candidates_{day}.json"
+    digest_md_path = staging_dir / f"daily_digest_{day}.md"
+
+    payload = {
+        "date": day,
+        "generated_at": now_iso(),
+        "lookback_hours": lookback_hours,
+        "sessions_scanned": len(files),
+        "newly_unlocked_domains": newly_unlocked_domains,
+        "candidates_count": len(clusters),
+        "candidates": clusters,
+    }
+    cand_json_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    md = [
+        f"# 每日工作习惯自动学习简报（{day}）",
+        "",
+        f"> **扫描范围**：最近 {lookback_hours} 小时内本机 {len(files)} 份对话记录（100% 本地只读，已自动脱敏隐私与密钥）",
+        f"> **新发现可复用习惯候选**：{len(clusters)} 条",
+    ]
+    if newly_unlocked_domains:
+        md.append(f"> **自适应新解锁工作分区**：`{', '.join(newly_unlocked_domains)}`")
+    md.append("")
+
+    if not clusters:
+        md.append("- 今日对话中未发现新的重复纠错或明确偏好要求，现有习惯库保持稳定。")
+    else:
+        for cl in clusters:
+            badge = "🔴 建议升级硬规矩" if cl["suggested_priority"] == "hard" else "🟡 建议记为偏好"
+            md.append(
+                f"- **[{cl['candidate_id']}] {badge}｜`{cl['domain']}`**（出现 {cl['occurrences']} 次，信号词：{', '.join(cl['cues'])}）  \n"
+                f"  *提炼要求*：{cl['rule']}"
+            )
+        md.extend([
+            "",
+            "## 一键采纳（不会覆盖你手写的核心规则，且自动留存回滚快照）",
+            f"- 采纳全部：`python3 \"{pathlib.Path(__file__).resolve()}\" adopt --file \"{cand_json_path}\" --all`",
+            f"- 仅采纳指定条目：`python3 \"{pathlib.Path(__file__).resolve()}\" adopt --file \"{cand_json_path}\" --ids CAND-001`",
+        ])
+    digest_md_path.write_text("\n".join(md) + "\n", encoding="utf-8")
+
+    return {
+        "status": "OK",
+        "sessions_scanned": len(files),
+        "newly_unlocked_domains": newly_unlocked_domains,
+        "candidates_count": len(clusters),
+        "candidates_file": str(cand_json_path),
+        "digest_file": str(digest_md_path),
+        "candidates": clusters,
+    }
+
+
+def adopt_candidates(
+    memory_dir: pathlib.Path,
+    candidates_file: pathlib.Path,
+    ids: list[str] | None = None,
+    adopt_all: bool = False,
+) -> dict[str, Any]:
+    data = json.loads(candidates_file.read_text(encoding="utf-8"))
+    candidates = data.get("candidates", [])
+    chosen = candidates if adopt_all else [c for c in candidates if c["candidate_id"] in set(ids or [])]
+    if not chosen:
+        return {"status": "NOOP", "adopted": 0, "results": []}
+
+    results = []
+    adopted_hashes: list[str] = []
+    for c in chosen:
+        res = add_or_reinforce_habit(
+            memory_dir,
+            domain=c["domain"],
+            title=c["title"],
+            rule=c["rule"],
+            priority=c.get("suggested_priority", "preference"),
+            source="daily_mine",
+            tags=c.get("cues", []),
+        )
+        results.append(res)
+        adopted_hashes.extend(c.get("hashes", []))
+
+    store = load_store(memory_dir)
+    store["mined_hashes"] = sorted(set(store.get("mined_hashes", [])) | set(adopted_hashes))[-2000:]
+    save_and_render(memory_dir, store)
+    return {"status": "ADOPTED", "adopted": len(results), "results": results}
+
+
+def rollback_latest(memory_dir: pathlib.Path) -> dict[str, Any]:
+    bdir = memory_dir / "backups"
+    backups = sorted(bdir.glob("habits_store_*.json")) if bdir.exists() else []
+    if not backups:
+        return {"status": "NO_BACKUP", "detail": "No backup snapshots found."}
+    latest = backups[-1]
+    restored = json.loads(latest.read_text(encoding="utf-8"))
+    save_and_render(memory_dir, restored)
+    return {"status": "ROLLED_BACK", "restored_from": str(latest), "version": restored.get("version", 1)}
+
+
+def build_launchd_plist(script_path: pathlib.Path, memory_dir: pathlib.Path, hour: int, minute: int) -> str:
+    log_path = memory_dir / "daily_mine.log"
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>{LAUNCHD_LABEL}</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>{sys.executable}</string>
+        <string>{script_path.resolve()}</string>
+        <string>--memory-dir</string>
+        <string>{memory_dir.resolve()}</string>
+        <string>mine-daily</string>
+        <string>--lookback-hours</string>
+        <string>24</string>
+    </array>
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>{hour}</integer>
+        <key>Minute</key>
+        <integer>{minute}</integer>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>{log_path}</string>
+    <key>StandardErrorPath</key>
+    <string>{log_path}</string>
+    <key>RunAtLoad</key>
+    <false/>
+</dict>
+</plist>
+"""
+
+
+def build_cron_line(script_path: pathlib.Path, memory_dir: pathlib.Path, hour: int, minute: int) -> str:
+    log_path = memory_dir / "daily_mine.log"
+    return (
+        f"{minute} {hour} * * * {sys.executable} \"{script_path.resolve()}\" "
+        f"--memory-dir \"{memory_dir.resolve()}\" mine-daily --lookback-hours 24 "
+        f">> \"{log_path}\" 2>&1 {CRON_MARKER}"
+    )
+
+
+def install_schedule(memory_dir: pathlib.Path, hour: int, minute: int, dry_run: bool = False) -> dict[str, Any]:
+    sys_name = platform.system().lower()
+    script_path = pathlib.Path(__file__)
+    if sys_name == "darwin":
+        plist_content = build_launchd_plist(script_path, memory_dir, hour, minute)
+        plist_path = pathlib.Path.home() / "Library/LaunchAgents" / f"{LAUNCHD_LABEL}.plist"
+        if dry_run:
+            return {"status": "DRY_RUN", "platform": "macos-launchd", "plist_path": str(plist_path), "plist": plist_content}
+        plist_path.parent.mkdir(parents=True, exist_ok=True)
+        plist_path.write_text(plist_content, encoding="utf-8")
+        subprocess.run(["launchctl", "unload", str(plist_path)], capture_output=True)
+        res = subprocess.run(["launchctl", "load", str(plist_path)], capture_output=True, text=True)
+        return {
+            "status": "INSTALLED" if res.returncode == 0 else "WRITTEN_LOAD_WARN",
+            "platform": "macos-launchd",
+            "plist_path": str(plist_path),
+            "schedule": f"每日 {hour:02d}:{minute:02d} 自动只读挖掘最近 24h 习惯候选",
+            "stderr": res.stderr.strip(),
+        }
+    cron_line = build_cron_line(script_path, memory_dir, hour, minute)
+    if dry_run:
+        return {"status": "DRY_RUN", "platform": "cron", "cron_line": cron_line}
+    cur = subprocess.run(["crontab", "-l"], capture_output=True, text=True)
+    lines = [ln for ln in (cur.stdout.splitlines() if cur.returncode == 0 else []) if CRON_MARKER not in ln]
+    lines.append(cron_line)
+    proc = subprocess.run(["crontab", "-"], input="\n".join(lines) + "\n", capture_output=True, text=True)
+    return {
+        "status": "INSTALLED" if proc.returncode == 0 else "CRON_ERROR",
+        "platform": "cron",
+        "cron_line": cron_line,
+        "stderr": proc.stderr.strip(),
+    }
+
+
+def uninstall_schedule() -> dict[str, Any]:
+    sys_name = platform.system().lower()
+    if sys_name == "darwin":
+        plist_path = pathlib.Path.home() / "Library/LaunchAgents" / f"{LAUNCHD_LABEL}.plist"
+        if plist_path.exists():
+            subprocess.run(["launchctl", "unload", str(plist_path)], capture_output=True)
+            plist_path.unlink(missing_ok=True)
+            return {"status": "UNINSTALLED", "platform": "macos-launchd", "plist_path": str(plist_path)}
+        return {"status": "NOT_INSTALLED", "platform": "macos-launchd", "plist_path": str(plist_path)}
+    cur = subprocess.run(["crontab", "-l"], capture_output=True, text=True)
+    if cur.returncode != 0:
+        return {"status": "NOT_INSTALLED", "platform": "cron"}
+    kept = [ln for ln in cur.stdout.splitlines() if CRON_MARKER not in ln]
+    subprocess.run(["crontab", "-"], input=("\n".join(kept) + "\n") if kept else "", capture_output=True, text=True)
+    return {"status": "UNINSTALLED", "platform": "cron"}
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Habit-Evolver: Local adaptive work-habit self-evolution CLI.")
+    parser.add_argument("--memory-dir", type=pathlib.Path, default=default_memory_dir())
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_init = sub.add_parser("init", help="Initialize or auto-bootstrap local habit store.")
+    p_init.add_argument("--preset", default="auto", help="auto | general | finance-primary-market | academic-research | product-engineering")
+    p_init.add_argument("--preset-file", type=pathlib.Path, default=None)
+    p_init.add_argument("--profile-name", default=None)
+
+    p_dom = sub.add_parser("add-domain", help="Add a custom domain bucket tailored to the user's profession.")
+    p_dom.add_argument("--key", required=True)
+    p_dom.add_argument("--title", required=True)
+    p_dom.add_argument("--keywords", nargs="*", default=[])
+
+    p_add = sub.add_parser("add", help="Add or reinforce a confirmed work habit (auto-promotes at >=2 repeats).")
+    p_add.add_argument("--domain", required=True)
+    p_add.add_argument("--title", required=True)
+    p_add.add_argument("--rule", required=True)
+    p_add.add_argument("--check-rule", default="")
+    p_add.add_argument("--anti-pattern", default="")
+    p_add.add_argument("--priority", choices=["preference", "hard"], default="preference")
+    p_add.add_argument("--scope", default="global")
+    p_add.add_argument("--tags", nargs="*", default=[])
+
+    p_rec = sub.add_parser("recall", help="Recall relevant habits before starting a task.")
+    p_rec.add_argument("--query", required=True)
+    p_rec.add_argument("--domains", nargs="*", default=[])
+    p_rec.add_argument("--top-k", type=int, default=8)
+
+    p_chk = sub.add_parser("checklist", help="Generate pre-delivery self-check list for a task.")
+    p_chk.add_argument("--task", required=True)
+    p_chk.add_argument("--domains", nargs="*", default=[])
+
+    p_mine = sub.add_parser("mine-daily", help="Read-only scan recent local sessions into a daily staging digest.")
+    p_mine.add_argument("--lookback-hours", type=int, default=24)
+    p_mine.add_argument("--roots", nargs="*", type=pathlib.Path, default=[])
+
+    p_ad = sub.add_parser("adopt", help="Adopt selected or all staged candidates into active habits.")
+    p_ad.add_argument("--file", required=True, type=pathlib.Path)
+    p_ad.add_argument("--ids", nargs="*", default=[])
+    p_ad.add_argument("--all", dest="adopt_all", action="store_true")
+
+    sub.add_parser("rollback", help="Rollback habits store to the latest backup snapshot.")
+
+    p_sch = sub.add_parser("install-schedule", help="Install daily local habit mining (macOS launchd / Linux cron).")
+    p_sch.add_argument("--hour", type=int, default=23)
+    p_sch.add_argument("--minute", type=int, default=30)
+    p_sch.add_argument("--dry-run", action="store_true")
+
+    sub.add_parser("uninstall-schedule", help="Remove daily local habit mining schedule.")
+    sub.add_parser("status", help="Show active domains, habits summary, and latest daily digest.")
+
+    args = parser.parse_args(argv)
+
+    if args.cmd == "init":
+        res = init_or_bootstrap(args.memory_dir, preset=args.preset, profile_name=args.profile_name, preset_file=args.preset_file)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0
+
+    if args.cmd == "add-domain":
+        res = add_custom_domain(args.memory_dir, args.key, args.title, args.keywords)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0
+
+    if args.cmd == "add":
+        res = add_or_reinforce_habit(
+            args.memory_dir,
+            domain=args.domain,
+            title=args.title,
+            rule=args.rule,
+            check_rule=args.check_rule,
+            anti_pattern=args.anti_pattern,
+            priority=args.priority,
+            scope=args.scope,
+            tags=args.tags,
+        )
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0
+
+    if args.cmd == "recall":
+        res = recall_habits(args.memory_dir, args.query, domains=args.domains or None, top_k=args.top_k)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0
+
+    if args.cmd == "checklist":
+        res = build_checklist(args.memory_dir, args.task, domains=args.domains or None)
+        print(res["markdown"])
+        return 0
+
+    if args.cmd == "mine-daily":
+        res = mine_daily_candidates(args.memory_dir, lookback_hours=args.lookback_hours, extra_roots=args.roots or None)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0
+
+    if args.cmd == "adopt":
+        res = adopt_candidates(args.memory_dir, args.file, ids=args.ids, adopt_all=args.adopt_all)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0
+
+    if args.cmd == "rollback":
+        res = rollback_latest(args.memory_dir)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0
+
+    if args.cmd == "install-schedule":
+        res = install_schedule(args.memory_dir, hour=args.hour, minute=args.minute, dry_run=args.dry_run)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0
+
+    if args.cmd == "uninstall-schedule":
+        print(json.dumps(uninstall_schedule(), indent=2, ensure_ascii=False))
+        return 0
+
+    if args.cmd == "status":
+        st = load_store(args.memory_dir)
+        staging = args.memory_dir / "staging"
+        digests = sorted(staging.glob("daily_digest_*.md")) if staging.exists() else []
+        by_dom = Counter(h["domain"] for h in st.get("habits", []) if not h.get("archived"))
+        out = {
+            "memory_dir": str(args.memory_dir),
+            "preset": st.get("preset", "general"),
+            "version": st.get("version", 1),
+            "updated_at": st.get("updated_at"),
+            "domains": list(st.get("domains", {}).keys()),
+            "active_habits": sum(by_dom.values()),
+            "by_domain": dict(by_dom),
+            "latest_digest": str(digests[-1]) if digests else None,
+        }
+        print(json.dumps(out, indent=2, ensure_ascii=False))
+        return 0
+
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

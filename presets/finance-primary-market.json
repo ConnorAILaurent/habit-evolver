@@ -1,0 +1,27 @@
+{
+  "name": "finance-primary-market",
+  "description": "金融报告、房产/不动产分析与金融一级市场（PE/VC/并购/尽调/投决）行业分区预设（不含任何预设个人隐私规则，安装后随用户自身工作进化）",
+  "domains": {
+    "financial_report": {
+      "title": "金融报告与行业研究（Financial Reports & Research）",
+      "keywords": [
+        "财报", "研报", "金融报告", "估值", "dcf", "pe", "pb", "ev/ebitda",
+        "营收", "净利", "毛利", "现金流", "财务", "宏观", "债券", "利率", "投研", "行研"
+      ]
+    },
+    "real_estate": {
+      "title": "房产与不动产分析（Real Estate & Property Analysis）",
+      "keywords": [
+        "房产", "地产", "不动产", "楼盘", "住宅", "商业地产", "写字楼",
+        "租金", "回报率", "拿地", "土拍", "容积率", "去化", "房价", "物业", "reits", "cap rate"
+      ]
+    },
+    "primary_market": {
+      "title": "金融一级市场（Primary Market · PE/VC/M&A/DD）",
+      "keywords": [
+        "一级市场", "募投管退", "尽调", "dd", "投决", "ic", "bp", "融资",
+        "股权", "并购", "m&a", "估值逻辑", "对赌", "退出", "赛道", "标的", "创投", "私募", "pe/vc"
+      ]
+    }
+  }
+}

@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run unittest suite
+        run: python3 -m unittest discover -s tests -v
+      - name: Smoke test installer in isolated HOME
+        run: |
+          TMP_HOME=$(mktemp -d)
+          HOME="$TMP_HOME" bash ./install.sh --preset finance-primary-market --with-rule
+          HOME="$TMP_HOME" python3 "$TMP_HOME/.agents/skills/habit-evolver/scripts/habit_evolver.py" status
+          HOME="$TMP_HOME" bash ./uninstall.sh --purge-data
+          rm -rf "$TMP_HOME"

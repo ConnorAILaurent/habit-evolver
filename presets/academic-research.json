@@ -1,0 +1,20 @@
+{
+  "name": "academic-research",
+  "description": "中英文学术论文、科研报告与可复现实验工程分区预设",
+  "domains": {
+    "academic_paper": {
+      "title": "学术论文与审稿返修（Academic Papers & Peer Review）",
+      "keywords": [
+        "论文", "sci", "摘要", "引言", "实验", "消融", "引文", "参考文献",
+        "审稿", "rebuttal", "latex", "manuscript", "ablation", "baseline"
+      ]
+    },
+    "experiment_code": {
+      "title": "科研代码与数据可复现（Research Code & Reproducibility）",
+      "keywords": [
+        "仿真", "算法", "训练", "随机种子", "原始数据", "复现", "日志",
+        "benchmark", "seed", "reproducibility", "dataset"
+      ]
+    }
+  }
+}
