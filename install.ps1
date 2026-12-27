@@ -81,20 +81,24 @@ $CliPath = Join-Path $CanonicalDir "scripts\habit_evolver.py"
 
 # 3. Install Antigravity always-on rule & optional cross-client native hooks (Cursor .mdc, Claude Code Hook, Codex AGENTS.md)
 if ($WithHooks) {
-  $ClientList = $Clients -split '[,\s]+' | Where-Object { $_ }
-  & $py.Exe @($py.Prefix) $CliPath --memory-dir $MemoryDir install-hooks --clients @ClientList --rules-dir (Join-Path $ScriptDir "rules")
+  [string[]]$ClientList = @($Clients -split '[,\s]+' | Where-Object { $_ })
+  $hookArgs = @() + $py.Prefix + @($CliPath, "--memory-dir", $MemoryDir, "install-hooks", "--clients") + $ClientList + @("--rules-dir", (Join-Path $ScriptDir "rules"))
+  & $py.Exe @hookArgs
 } elseif ($WithRule) {
-  & $py.Exe @($py.Prefix) $CliPath --memory-dir $MemoryDir install-hooks --clients antigravity --rules-dir (Join-Path $ScriptDir "rules")
+  $ruleArgs = @() + $py.Prefix + @($CliPath, "--memory-dir", $MemoryDir, "install-hooks", "--clients", "antigravity", "--rules-dir", (Join-Path $ScriptDir "rules"))
+  & $py.Exe @ruleArgs
 }
 
 # 4. Initialize adaptive local memory store
-& $py.Exe @($py.Prefix) $CliPath --memory-dir $MemoryDir init --preset $Preset
+$initArgs = @() + $py.Prefix + @($CliPath, "--memory-dir", $MemoryDir, "init", "--preset", $Preset)
+& $py.Exe @initArgs
 
 # 5. Optional: register Windows Task Scheduler daily mining job (no admin needed for current user)
 if ($Schedule -match '^(\d{1,2}):(\d{2})$') {
   $Hour = [int]$Matches[1]
   $Minute = [int]$Matches[2]
-  & $py.Exe @($py.Prefix) $CliPath --memory-dir $MemoryDir install-schedule --hour $Hour --minute $Minute
+  $schArgs = @() + $py.Prefix + @($CliPath, "--memory-dir", $MemoryDir, "install-schedule", "--hour", "$Hour", "--minute", "$Minute")
+  & $py.Exe @schArgs
 }
 
 Write-Host ""
