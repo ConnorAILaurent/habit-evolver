@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <b>中文</b> · <a href="README_EN.md">English</a> · <a href="presets/README.md">全行业可选预设</a> · <a href="skill/references/automation-prompt.md">每日自动学习配置</a>
+  <b>中文</b> · <a href="README_EN.md">English</a> · <a href="https://connorailaurent.github.io/habit-evolver/">交互体验主页</a> · <a href="presets/README.md">全行业可选预设</a> · <a href="skill/references/automation-prompt.md">每日自动学习配置</a>
 </p>
 
 ---

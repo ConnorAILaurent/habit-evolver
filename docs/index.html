@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Habit-Evolver — Universal Local Experience-Learning Agent Skill</title>
+  <meta name="description" content="A local-first, zero-dependency experience-learning Agent Skill that remembers your craft standards across Documents, Slides, Spreadsheets, Videos, Products, Web & Code." />
+  <meta property="og:title" content="Habit-Evolver — Your AI Stops Repeating the Same Mistakes" />
+  <meta property="og:description" content="Universal local experience-learning Agent Skill for Antigravity, Codex, Claude Code, Cursor & Windsurf. Pure Python stdlib, 100% private." />
+  <meta property="og:image" content="https://raw.githubusercontent.com/ConnorAILaurent/habit-evolver/main/assets/social-preview.png" />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <style>
+    :root {
+      --bg: #F7F8FA;
+      --surface: #FFFFFF;
+      --surface-subtle: #F0F3F8;
+      --ink: #141923;
+      --ink-muted: #526074;
+      --ink-soft: #7B8798;
+      --border: #E2E7EE;
+      --border-strong: #CBD4E1;
+      --accent: #1F5EFF;
+      --accent-hover: #1749CC;
+      --accent-tint: #EEF3FF;
+      --hard: #C9362B;
+      --hard-tint: #FDF1F0;
+      --pref: #9A5B00;
+      --pref-tint: #FFF7E8;
+      --ok: #0F7A53;
+      --ok-tint: #ECF9F3;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Display", "Hiragino Sans GB", "Segoe UI", Roboto, sans-serif;
+      --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --max-w: 1120px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    button { font-family: inherit; cursor: pointer; }
+    button:focus-visible, a:focus-visible, select:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Top Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(247, 248, 250, 0.86);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+    }
+    .brand:hover { text-decoration: none; }
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--ink);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .nav-link {
+      color: var(--ink-muted);
+      font-size: 14px;
+      font-weight: 500;
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+    .nav-link:hover {
+      background: var(--surface-subtle);
+      color: var(--ink);
+      text-decoration: none;
+    }
+    .lang-toggle {
+      display: inline-flex;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px;
+    }
+    .lang-btn {
+      border: 0;
+      background: transparent;
+      color: var(--ink-muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      transition: background 140ms ease, color 140ms ease;
+    }
+    .lang-btn.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(20, 25, 35, 0.08);
+    }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--accent);
+      color: #fff;
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 14.5px;
+      font-weight: 600;
+      transition: background 140ms ease;
+    }
+    .btn-primary:hover { background: var(--accent-hover); text-decoration: none; }
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 14.5px;
+      font-weight: 600;
+    }
+    .btn-secondary:hover { background: var(--surface-subtle); text-decoration: none; }
+
+    /* Container & Sections */
+    .container {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+    section { padding: 64px 0; }
+    .section-bordered { border-top: 1px solid var(--border); }
+
+    /* Hero */
+    .hero { padding: 56px 0 48px; }
+    .hero-head {
+      max-width: 780px;
+      margin-bottom: 36px;
+    }
+    .version-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      margin-bottom: 20px;
+    }
+    .version-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+    }
+    h1 {
+      margin: 0 0 16px;
+      font-size: clamp(32px, 5vw, 52px);
+      line-height: 1.12;
+      letter-spacing: -0.03em;
+      font-weight: 760;
+      color: var(--ink);
+    }
+    .lead {
+      margin: 0 0 26px;
+      font-size: clamp(16.5px, 2vw, 19px);
+      line-height: 1.65;
+      color: var(--ink-muted);
+      max-width: 66ch;
+    }
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .facts-row {
+      margin-top: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      font-size: 13.5px;
+      color: var(--ink-muted);
+    }
+    .fact-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .fact-check {
+      color: var(--ok);
+      font-weight: 700;
+    }
+
+    /* Interactive Workbench (The Centerpiece) */
+    .workbench {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+    .wb-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 14px 20px;
+      background: var(--surface-subtle);
+      border-bottom: 1px solid var(--border);
+    }
+    .wb-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .wb-tab {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-muted);
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 8px;
+      transition: background 120ms ease, color 120ms ease;
+    }
+    .wb-tab:hover { color: var(--ink); background: rgba(255, 255, 255, 0.7); }
+    .wb-tab.active {
+      background: var(--surface);
+      color: var(--ink);
+      border-color: var(--border);
+    }
+    .mode-switch {
+      display: inline-flex;
+      background: #E4E9F1;
+      border-radius: 10px;
+      padding: 3px;
+    }
+    .mode-btn {
+      border: 0;
+      background: transparent;
+      color: var(--ink-muted);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 7px;
+    }
+    .mode-btn.active {
+      background: var(--surface);
+      color: var(--ink);
+    }
+    .mode-btn.active.on { color: var(--accent); }
+    .wb-body {
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      min-height: 310px;
+    }
+    .wb-pane {
+      padding: 24px 26px;
+    }
+    .wb-pane + .wb-pane {
+      border-left: 1px solid var(--border);
+      background: #FAFBFD;
+    }
+    .pane-label {
+      font-size: 13px;
+      font-weight: 650;
+      color: var(--ink-soft);
+      margin-bottom: 12px;
+    }
+    .prompt-bubble {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      font-size: 15px;
+      color: var(--ink);
+      margin-bottom: 18px;
+    }
+    .rule-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .rule-item {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 11px 13px;
+      background: var(--surface);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .rule-item.hard { border-left: 3px solid var(--hard); }
+    .rule-item.pref { border-left: 3px solid var(--pref); }
+    .rule-item.warn {
+      border-left: 3px solid var(--hard);
+      background: var(--hard-tint);
+      border-color: #F3CBC8;
+    }
+    .rule-item.pass {
+      border-left: 3px solid var(--ok);
+      background: var(--ok-tint);
+      border-color: #C2E8D8;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 6px;
+      margin-right: 6px;
+      vertical-align: 1px;
+    }
+    .badge-hard { background: var(--hard-tint); color: var(--hard); }
+    .badge-pref { background: var(--pref-tint); color: var(--pref); }
+    .badge-ok { background: var(--ok-tint); color: var(--ok); }
+    .wb-cmd {
+      margin-top: 16px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: #141923;
+      color: #E6EDF7;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    /* Section Headings */
+    h2 {
+      margin: 0 0 12px;
+      font-size: clamp(24px, 3vw, 34px);
+      letter-spacing: -0.025em;
+      line-height: 1.2;
+      font-weight: 740;
+    }
+    .section-desc {
+      margin: 0 0 32px;
+      color: var(--ink-muted);
+      max-width: 64ch;
+      font-size: 16px;
+    }
+
+    /* 4-Step Loop (True Sequence -> Numbered) */
+    .loop-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+    .step-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 22px 20px;
+    }
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--accent-tint);
+      color: var(--accent);
+      font-weight: 750;
+      font-size: 13.5px;
+      margin-bottom: 14px;
+    }
+    .step-box h3 {
+      margin: 0 0 8px;
+      font-size: 17px;
+      letter-spacing: -0.015em;
+    }
+    .step-box p {
+      margin: 0;
+      font-size: 14.5px;
+      color: var(--ink-muted);
+      line-height: 1.55;
+    }
+
+    /* Deliverable Matrix */
+    .bucket-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+    .bucket {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+    }
+    .bucket-title {
+      font-weight: 700;
+      font-size: 15.5px;
+      margin-bottom: 6px;
+      color: var(--ink);
+    }
+    .bucket-desc {
+      font-size: 14px;
+      color: var(--ink-muted);
+      margin: 0;
+    }
+
+    /* Install Builder */
+    .install-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+    }
+    .install-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .preset-picker {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .preset-picker label {
+      font-size: 14px;
+      font-weight: 650;
+      color: var(--ink);
+    }
+    select {
+      background: var(--surface-subtle);
+      color: var(--ink);
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 8px 12px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    .code-box {
+      position: relative;
+      background: #141923;
+      color: #EEF3FA;
+      border-radius: var(--radius-md);
+      padding: 18px 104px 18px 20px;
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      line-height: 1.65;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .copy-btn {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .copy-btn:hover { background: rgba(255, 255, 255, 0.22); }
+    .install-note {
+      margin: 14px 0 0;
+      font-size: 14px;
+      color: var(--ink-muted);
+    }
+
+    /* Privacy & Compatibility Split */
+    .split-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+    .spec-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+    .spec-list li {
+      padding: 15px 20px;
+      border-bottom: 1px solid var(--border);
+      font-size: 14.5px;
+    }
+    .spec-list li:last-child { border-bottom: 0; }
+    .spec-list strong { display: block; color: var(--ink); margin-bottom: 2px; }
+    .spec-list span { color: var(--ink-muted); }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 36px 0 48px;
+      color: var(--ink-muted);
+      font-size: 14px;
+    }
+    .footer-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 900px) {
+      .wb-body { grid-template-columns: 1fr; }
+      .wb-pane + .wb-pane { border-left: 0; border-top: 1px solid var(--border); }
+      .loop-grid { grid-template-columns: repeat(2, 1fr); }
+      .bucket-grid { grid-template-columns: repeat(2, 1fr); }
+      .split-2 { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 580px) {
+      .loop-grid, .bucket-grid { grid-template-columns: 1fr; }
+      .code-box { padding: 16px 16px 52px; }
+      .copy-btn { top: auto; bottom: 12px; right: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#">
+        <span class="brand-mark">H</span>
+        <span>Habit-Evolver</span>
+      </a>
+      <nav class="nav-right" aria-label="Primary">
+        <a class="nav-link" href="#how" data-zh="四步闭环" data-en="How It Works">四步闭环</a>
+        <a class="nav-link" href="#coverage" data-zh="适用场景" data-en="Deliverables">适用场景</a>
+        <a class="nav-link" href="#install" data-zh="快速安装" data-en="Install">快速安装</a>
+        <div class="lang-toggle" role="group" aria-label="Language switch">
+          <button class="lang-btn active" id="lang-zh" type="button">中文</button>
+          <button class="lang-btn" id="lang-en" type="button">EN</button>
+        </div>
+        <a class="btn-primary" href="https://github.com/ConnorAILaurent/habit-evolver" target="_blank" rel="noopener">
+          <span data-zh="GitHub 仓库" data-en="Star on GitHub">GitHub 仓库</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <div class="hero-head">
+          <div class="version-pill">
+            <span class="version-dot" aria-hidden="true"></span>
+            <span data-zh="v1.1.0 开源发布 · 纯本地 Python 标准库 · MIT 协议" data-en="v1.1.0 Open Source · Pure Python Stdlib · MIT License">v1.1.0 开源发布 · 纯本地 Python 标准库 · MIT 协议</span>
+          </div>
+          <h1 data-zh="让你的 AI 记住你的交付习惯，不再在每个新对话重犯老错" data-en="Teach your AI your craft standards once. Stop repeating the same corrections.">让你的 AI 记住你的交付习惯，不再在每个新对话重犯老错</h1>
+          <p class="lead" data-zh="无论你是写文档、做 PPT、核表格、剪视频、画网页还是写代码，Habit-Evolver 都会在你的电脑本地沉淀你的个性化标准与避坑经验，开工前自动生成规范指引，交稿前逐项自检，每晚静默进化。" data-en="Whether you ship documents, slides, spreadsheets, videos, web UI, or code, Habit-Evolver builds a local, privacy-safe habit ledger on your machine — generating pre-task guidance, running pre-delivery checklists, and evolving nightly.">无论你是写文档、做 PPT、核表格、剪视频、画网页还是写代码，Habit-Evolver 都会在你的电脑本地沉淀你的个性化标准与避坑经验，开工前自动生成规范指引，交稿前逐项自检，每晚静默进化。</p>
+          <div class="hero-actions">
+            <a class="btn-primary" href="#install" data-zh="一分钟免费安装" data-en="Install in 1 Minute">一分钟免费安装</a>
+            <a class="btn-secondary" href="https://github.com/ConnorAILaurent/habit-evolver/releases/latest" target="_blank" rel="noopener" data-zh="下载最新版安装包 (.zip)" data-en="Download Release (.zip)">下载最新版安装包 (.zip)</a>
+          </div>
+          <div class="facts-row">
+            <span class="fact-item"><span class="fact-check">✓</span><span data-zh="零第三方依赖" data-en="Zero third-party dependencies">零第三方依赖</span></span>
+            <span class="fact-item"><span class="fact-check">✓</span><span data-zh="100% 本地隐私与自动脱敏" data-en="100% local privacy & PII redaction">100% 本地隐私与自动脱敏</span></span>
+            <span class="fact-item"><span class="fact-check">✓</span><span data-zh="兼容 Antigravity / Codex / Claude Code / Cursor / Windsurf" data-en="Works with Antigravity, Codex, Claude Code, Cursor & Windsurf">兼容 Antigravity / Codex / Claude Code / Cursor / Windsurf</span></span>
+          </div>
+        </div>
+
+        <!-- Interactive Simulator -->
+        <div class="workbench" aria-label="Interactive Habit-Evolver demonstration">
+          <div class="wb-toolbar">
+            <div class="wb-tabs" id="scenario-tabs" role="tablist"></div>
+            <div class="mode-switch" role="group" aria-label="Comparison mode">
+              <button class="mode-btn" id="mode-off" type="button" data-zh="普通 AI 对话" data-en="Without Habit-Evolver">普通 AI 对话</button>
+              <button class="mode-btn active on" id="mode-on" type="button" data-zh="开启 Habit-Evolver" data-en="With Habit-Evolver">开启 Habit-Evolver</button>
+            </div>
+          </div>
+          <div class="wb-body">
+            <div class="wb-pane">
+              <div class="pane-label" id="left-label"></div>
+              <div class="prompt-bubble" id="prompt-text"></div>
+              <div class="pane-label" id="rules-label"></div>
+              <div class="rule-stack" id="rules-box"></div>
+            </div>
+            <div class="wb-pane">
+              <div class="pane-label" id="right-label"></div>
+              <div class="rule-stack" id="output-box"></div>
+              <div class="wb-cmd" id="cmd-preview"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="how" class="section-bordered">
+      <div class="container">
+        <h2 data-zh="四步本地自进化闭环" data-en="A four-step local self-evolution loop">四步本地自进化闭环</h2>
+        <p class="section-desc" data-zh="不需要把历史聊天塞满上下文，也不需要依赖云端记忆插件。所有个人经验以明文 Markdown 与结构化 JSON 留在 ~/.habit-evolver/，可控、可读、随时可回滚。" data-en="No bloated system prompts and no cloud memory lock-in. Your craft standards live as readable Markdown and JSON under ~/.habit-evolver/, fully editable and reversible.">不需要把历史聊天塞满上下文，也不需要依赖云端记忆插件。所有个人经验以明文 Markdown 与结构化 JSON 留在 ~/.habit-evolver/，可控、可读、随时可回滚。</p>
+        <div class="loop-grid">
+          <div class="step-box">
+            <div class="step-num">1</div>
+            <h3 data-zh="开工前生成个人指引" data-en="Pre-task guidance">开工前生成个人指引</h3>
+            <p data-zh="通过中英文 BM25 + 场景路由精准召回与当前任务最相关的硬规矩、个人偏好与历史踩坑，开局就对齐你的标准。" data-en="Bilingual BM25 retrieval pulls only the hard rules, preferences, and pitfall guards relevant to the deliverable at hand.">通过中英文 BM25 + 场景路由精准召回与当前任务最相关的硬规矩、个人偏好与历史踩坑，开局就对齐你的标准。</p>
+          </div>
+          <div class="step-box">
+            <div class="step-num">2</div>
+            <h3 data-zh="交稿前逐项自检" data-en="Pre-delivery self-audit">交稿前逐项自检</h3>
+            <p data-zh="在把最终文件交给你之前，Agent 先拉取个人验收清单逐条核对排版、单位、结构与禁用表达，不达标先自行返修。" data-en="Before handing over the deliverable, the agent checks its own work against your personal acceptance checklist and fixes misses first.">在把最终文件交给你之前，Agent 先拉取个人验收清单逐条核对排版、单位、结构与禁用表达，不达标先自行返修。</p>
+          </div>
+          <div class="step-box">
+            <div class="step-num">3</div>
+            <h3 data-zh="改稿沉淀并自动升级" data-en="Capture & promote rules">改稿沉淀并自动升级</h3>
+            <p data-zh="相似纠正自动聚类合并防膨胀；同类错误被你提醒累计满 2 次，自动晋升为最高优先级的「硬规矩」。" data-en="Near-duplicate corrections merge cleanly via Sørensen-Dice similarity; repeating the same fix twice automatically promotes it to a Hard Rule.">相似纠正自动聚类合并防膨胀；同类错误被你提醒累计满 2 次，自动晋升为最高优先级的「硬规矩」。</p>
+          </div>
+          <div class="step-box">
+            <div class="step-num">4</div>
+            <h3 data-zh="每晚静默定时复盘" data-en="Nightly silent mining">每晚静默定时复盘</h3>
+            <p data-zh="通过 macOS LaunchAgent 或 Linux Cron 只读扫描近 24 小时本地日志，脱敏后产出次日待审阅简报，休眠错过也会自动补跑。" data-en="A zero-token macOS LaunchAgent or Linux Cron scans the last 24h of local transcripts read-only, redacts PII, and stages a daily digest for review.">通过 macOS LaunchAgent 或 Linux Cron 只读扫描近 24 小时本地日志，脱敏后产出次日待审阅简报，休眠错过也会自动补跑。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="coverage" class="section-bordered">
+      <div class="container">
+        <h2 data-zh="覆盖你每天交付的所有文件类型" data-en="Built for every deliverable you create">覆盖你每天交付的所有文件类型</h2>
+        <p class="section-desc" data-zh="内置九大通用产物分区，并支持 auto 自适应解锁行业分区，以及金融投研、学术科研、产品工程、法务咨询、教育创作等可选预设。" data-en="Ships with 9 universal deliverable buckets plus adaptive industry auto-detection and optional presets for research, finance, engineering, legal, and teaching.">内置九大通用产物分区，并支持 auto 自适应解锁行业分区，并可按需启用学术科研、商业金融、产品工程、法务咨询等行业预设。</p>
+        <div class="bucket-grid">
+          <div class="bucket">
+            <div class="bucket-title" data-zh="文档与正式报告" data-en="Documents & Reports">文档与正式报告</div>
+            <p class="bucket-desc" data-zh="Word、PDF、Markdown 方案、周报与研究报告的结论先行结构、字体与来源规范。" data-en="Executive summary structure, typography, citation discipline, and tone for Word, PDF, and Markdown.">Word、PDF、Markdown 方案、周报与研究报告的结论先行结构、字体与来源规范。</p>
+          </div>
+          <div class="bucket">
+            <div class="bucket-title" data-zh="PPT 汇报与图文视觉" data-en="Slides & Visuals">PPT 汇报与图文视觉</div>
+            <p class="bucket-desc" data-zh="页数节奏、每页底部结论条、封面比例、信息密度上限与配色克制标准。" data-en="Slide pacing, per-slide takeaway bars, layout density caps, cover ratios, and visual restraint.">页数节奏、每页底部结论条、封面比例、信息密度上限与配色克制标准。</p>
+          </div>
+          <div class="bucket">
+            <div class="bucket-title" data-zh="表格与数据交付" data-en="Spreadsheets & Data">表格与数据交付</div>
+            <p class="bucket-desc" data-zh="Excel 与 CSV 计量单位、小数位数、统计口径说明与空值标注习惯。" data-en="Consistent units, decimal rounding, methodology notes, and clean CSV/Excel exports.">Excel 与 CSV 计量单位、小数位数、统计口径说明与空值标注习惯。</p>
+          </div>
+          <div class="bucket">
+            <div class="bucket-title" data-zh="视频、动效与音频" data-en="Video & Motion">视频、动效与音频</div>
+            <p class="bucket-desc" data-zh="目标平台画幅、字幕安全区、口播节奏、封面构图与音画核对要求。" data-en="Platform aspect ratios, caption safe zones, pacing rhythm, cover framing, and audio checks.">目标平台画幅、字幕安全区、口播节奏、封面构图与音画核对要求。</p>
+          </div>
+          <div class="bucket">
+            <div class="bucket-title" data-zh="产品原型与网页界面" data-en="Product & Web UI">产品原型与网页界面</div>
+            <p class="bucket-desc" data-zh="PRD 边界写法、设计审美偏好、留白层级、交互细节与移动端适配标准。" data-en="PRD scope clarity, visual craft preferences, whitespace hierarchy, and responsive polish.">PRD 边界写法、设计审美偏好、留白层级、交互细节与移动端适配标准。</p>
+          </div>
+          <div class="bucket">
+            <div class="bucket-title" data-zh="代码工程与文件管理" data-en="Code & File Hygiene">代码工程与文件管理</div>
+            <p class="bucket-desc" data-zh="项目目录归类、注释风格、测试验证口径、单一权威版本原地修改，告别 _final_v2 副本。" data-en="Directory structure, test hygiene, clear comments, and in-place single-source versioning.">项目目录归类、注释风格、测试验证口径、单一权威版本原地修改，告别 _final_v2 副本。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="install" class="section-bordered">
+      <div class="container">
+        <h2 data-zh="一分钟装进你的 AI 工作流" data-en="Install in one minute">一分钟装进你的 AI 工作流</h2>
+        <p class="section-desc" data-zh="支持直接复制一句话让 AI 替你全自动安装，也支持在 macOS / Linux 终端一行执行。" data-en="Choose your preferred preset and copy either the zero-CLI agent instruction or the one-line terminal installer.">支持直接复制一句话让 AI 替你全自动安装，也支持在 macOS / Linux 终端一行执行。</p>
+        <div class="install-panel">
+          <div class="install-controls">
+            <div class="preset-picker">
+              <label for="preset-select" data-zh="选择初始化预设：" data-en="Preset:">选择初始化预设：</label>
+              <select id="preset-select">
+                <option value="auto" data-zh="auto — 通用自适应（推荐所有人）" data-en="auto — Universal adaptive (Recommended)">auto — 通用自适应（推荐所有人）</option>
+                <option value="business-finance" data-zh="business-finance — 商业、金融报告与一级市场" data-en="business-finance — Finance, Real Estate & Primary Market">business-finance — 商业、金融报告与一级市场</option>
+                <option value="academic-research" data-zh="academic-research — 学术论文与科研实验" data-en="academic-research — Academic & Scientific Research">academic-research — 学术论文与科研实验</option>
+                <option value="product-engineering" data-zh="product-engineering — 产品、设计与软件研发" data-en="product-engineering — Product, Design & Engineering">product-engineering — 产品、设计与软件研发</option>
+                <option value="legal-consulting" data-zh="legal-consulting — 法务审阅与管理咨询" data-en="legal-consulting — Legal & Consulting">legal-consulting — 法务审阅与管理咨询</option>
+                <option value="content-teaching" data-zh="content-teaching — 内容创作与课程教学" data-en="content-teaching — Content Creation & Teaching">content-teaching — 内容创作与课程教学</option>
+              </select>
+            </div>
+            <div class="mode-switch" role="group" aria-label="Install method">
+              <button class="mode-btn active on" id="inst-cli" type="button" data-zh="终端一键安装" data-en="Terminal">终端一键安装</button>
+              <button class="mode-btn" id="inst-ai" type="button" data-zh="让 AI 自动装（零代码）" data-en="Ask Your AI">让 AI 自动装（零代码）</button>
+            </div>
+          </div>
+          <div class="code-box">
+            <code id="install-code"></code>
+            <button class="copy-btn" id="copy-install" type="button" data-zh="复制" data-en="Copy">复制</button>
+          </div>
+          <p class="install-note" data-zh="安装完成后无需联网，你的个人习惯文件位于 ~/.habit-evolver/work_habits.md；卸载脚本默认保留全部个人习惯数据。" data-en="Runs 100% offline after installation. Your readable habit ledger lives at ~/.habit-evolver/work_habits.md, and uninstall.sh preserves your data by default.">安装完成后无需联网，你的个人习惯文件位于 ~/.habit-evolver/work_habits.md；卸载脚本默认保留全部个人习惯数据。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-bordered">
+      <div class="container">
+        <div class="split-2">
+          <div>
+            <h2 data-zh="隐私与可控性底线" data-en="Privacy by construction">隐私与可控性底线</h2>
+            <ul class="spec-list">
+              <li>
+                <strong data-zh="零外部网络与遥测" data-en="Zero network calls or telemetry">零外部网络与遥测</strong>
+                <span data-zh="纯 Python 3.10+ 标准库实现，不安装第三方包，不向任何服务器上传聊天内容或文件。" data-en="Built solely on Python 3.10+ standard library. Nothing leaves your laptop.">纯 Python 3.10+ 标准库实现，不安装第三方包，不向任何服务器上传聊天内容或文件。</span>
+              </li>
+              <li>
+                <strong data-zh="敏感信息自动脱敏" data-en="Automatic PII & secret redaction">敏感信息自动脱敏</strong>
+                <span data-zh="入库与挖掘前自动替换 API Key、私钥、Token、手机号、银行卡号、身份证号与邮箱。" data-en="API keys, private keys, tokens, phone numbers, card numbers, IDs, and emails are redacted before storage.">入库与挖掘前自动替换 API Key、私钥、Token、手机号、银行卡号、身份证号与邮箱。</span>
+              </li>
+              <li>
+                <strong data-zh="暂存审核与 25 份快照回滚" data-en="Staging review & 25-snapshot rollback">暂存审核与 25 份快照回滚</strong>
+                <span data-zh="每日挖掘先落盘 staging/，每次变更自动备份到 backups/，任何时候一键 rollback。" data-en="Daily digests stage under staging/ for human approval, with automatic backups ready for one-command rollback.">每日挖掘先落盘 staging/，每次变更自动备份到 backups/，任何时候一键 rollback。</span>
+              </li>
+            </ul>
+          </div>
+          <div>
+            <h2 data-zh="一次安装，六大客户端同步" data-en="One install across six AI clients">一次安装，六大客户端同步</h2>
+            <ul class="spec-list">
+              <li>
+                <strong>Antigravity</strong>
+                <span data-zh="软链技能 + always_on 全局自动触发规则 + 可选夜间 /automation 深度复盘。" data-en="Skill symlink + always-on auto-trigger rule + optional nightly /automation deep synthesis.">软链技能 + always_on 全局自动触发规则 + 可选夜间 /automation 深度复盘。</span>
+              </li>
+              <li>
+                <strong>OpenAI Codex &amp; Claude Code</strong>
+                <span data-zh="标准 SKILL.md 同源软链，且每晚自动兼容解析两端本机对话日志。" data-en="Canonical SKILL.md symlinked across both clients, with read-only local transcript mining.">标准 SKILL.md 同源软链，且每晚自动兼容解析两端本机对话日志。</span>
+              </li>
+              <li>
+                <strong>Cursor · Gemini CLI · Windsurf</strong>
+                <span data-zh="安装脚本自动探测已安装的客户端目录并建立软链，一处沉淀，多端共享。" data-en="Installer auto-detects installed clients and symlinks the same local habit store.">安装脚本自动探测已安装的客户端目录并建立软链，一处沉淀，多端共享。</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>Habit-Evolver · MIT License · Open Source</div>
+      <div style="display:flex; gap:18px; flex-wrap:wrap;">
+        <a href="https://github.com/ConnorAILaurent/habit-evolver" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/ConnorAILaurent/habit-evolver/releases" target="_blank" rel="noopener" data-zh="版本下载" data-en="Releases">版本下载</a>
+        <a href="https://github.com/ConnorAILaurent/habit-evolver/discussions" target="_blank" rel="noopener" data-zh="社区讨论" data-en="Discussions">社区讨论</a>
+        <a href="https://github.com/ConnorAILaurent/habit-evolver/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener" data-zh="参与贡献" data-en="Contributing">参与贡献</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const SCENARIOS = [
+      {
+        id: 'doc',
+        zhTab: '文档报告',
+        enTab: 'Documents',
+        zhPrompt: '帮我整理一份 Q4 业务复盘与市场分析报告，导出 Word 交付给管理层。',
+        enPrompt: 'Draft a Q4 business review and market analysis report ready for executive delivery.',
+        cmd: 'python3 habit_evolver.py guide --task "Q4 业务复盘与市场分析报告 Word"',
+        zhRules: [
+          { type: 'hard', tag: '硬规矩 · 重复 3 次', text: '首页必须先给执行摘要、3 条核心判断与主要风险提示，再展开章节论证。' },
+          { type: 'hard', tag: '硬规矩 · 重复 2 次', text: '所有外部数据必须注明来源年份与统计口径，严禁脑补未核实数字。' },
+          { type: 'pref', tag: '个人偏好', text: '中文字体默认宋体、英文数字 Times New Roman，禁用空话套话与过度破折号。' }
+        ],
+        enRules: [
+          { type: 'hard', tag: 'Hard Rule · 3x', text: 'Lead page 1 with an executive summary, 3 core takeaways, and key risks before details.' },
+          { type: 'hard', tag: 'Hard Rule · 2x', text: 'Every external metric requires source year and definition; never invent numbers.' },
+          { type: 'pref', tag: 'Preference', text: 'Keep prose crisp and restrained; cut filler adjectives and repetitive em-dashes.' }
+        ],
+        zhOff: [
+          '直接从冗长背景介绍写起，管理层翻到第 4 页才看到核心结论。',
+          '引用了模糊的“行业普遍认为增速约 15%”，缺少来源与统计口径。',
+          '交付时又多生成了 报告_终版_v3.docx，你不得不再次手动提醒它改结构。'
+        ],
+        enOff: [
+          'Opens with two pages of generic background before reaching any recommendation.',
+          'Quotes vague market growth figures without source dates or methodology.',
+          'Saves yet another report_final_v3.docx and needs the same structural reminders again.'
+        ],
+        zhOn: [
+          '开工前自动载入 3 条规范：先规划首页执行摘要 + 风险框，再按口径核对每组数据。',
+          '交稿前自动运行 checklist：逐条核验字号、来源标注与禁用表达后才输出成稿。',
+          '原地更新权威版本，若本轮提出新要求自动询问是否沉淀到 ~/.habit-evolver/。'
+        ],
+        enOn: [
+          'Pre-task guide loads 3 matched rules before drafting: executive summary and risk box come first.',
+          'Pre-delivery checklist verifies source citations, units, and tone before returning the file.',
+          'Updates the single authoritative draft in place and offers to save any new reusable rule.'
+        ]
+      },
+      {
+        id: 'ppt',
+        zhTab: 'PPT 汇报',
+        enTab: 'Slides / PPT',
+        zhPrompt: '把这份季度项目成果做成一版 12 页的汇报 PPT。',
+        enPrompt: 'Turn these quarterly project results into a 12-slide presentation deck.',
+        cmd: 'python3 habit_evolver.py guide --task "12 页项目成果汇报 PPT"',
+        zhRules: [
+          { type: 'hard', tag: '硬规矩 · 重复 4 次', text: '每一页数据与实验页底部必须有醒目的单行核心结论栏，拒绝整页大段文字。' },
+          { type: 'hard', tag: '硬规矩 · 重复 2 次', text: '禁用廉价渐变卡片、默认阴影与 AI 卡通插画，示意图必须清晰矢量绘制。' },
+          { type: 'pref', tag: '个人偏好', text: '每页配齐 30 秒口播演讲备注，图表字号不低于 12pt。' }
+        ],
+        enRules: [
+          { type: 'hard', tag: 'Hard Rule · 4x', text: 'Every analytical slide ends with a single-line takeaway bar; no dense paragraphs.' },
+          { type: 'hard', tag: 'Hard Rule · 2x', text: 'No neon gradients, default drop shadows, or clipart; use clean vector diagrams.' },
+          { type: 'pref', tag: 'Preference', text: 'Include concise 30-second speaker notes per slide; chart labels >= 12pt.' }
+        ],
+        zhOff: [
+          '每页塞满 5 段无重点 bullet，听众根本抓不到这一页想证明什么。',
+          '套用廉价蓝紫渐变背景和小圆角卡片，导出后还要自己逐页返工重画。',
+          '忘记附演讲备注，汇报前临时手补。'
+        ],
+        enOff: [
+          'Fills every slide with five dense bullet paragraphs and zero visual takeaway.',
+          'Applies generic purple gradient cards and shadows that require manual redesign.',
+          'Skips speaker notes and uses unreadable 9pt chart labels.'
+        ],
+        zhOn: [
+          '开工即锁定「一页一结论」版式骨架，避开禁用渐变阴影与卡通素材。',
+          '交稿前自检逐页结论栏、最小字号与演讲备注完整性，一次达标。',
+          '同风格沉淀可跨项目自动复用，不用每做一份 PPT 都重新写 500 字提示词。'
+        ],
+        enOn: [
+          'Locks in one-takeaway-per-slide geometry and clean vector styling from slide 1.',
+          'Self-audits takeaway bars, minimum font sizes, and speaker notes prior to export.',
+          'Reuses your exact house style across future decks without pasting a 500-word prompt.'
+        ]
+      },
+      {
+        id: 'sheet',
+        zhTab: '表格数据',
+        enTab: 'Spreadsheets',
+        zhPrompt: '把这批原始经营数据清洗后整理成 Excel 对比分析表。',
+        enPrompt: 'Clean this raw operating dataset into an Excel comparison model.',
+        cmd: 'python3 habit_evolver.py guide --task "经营数据清洗与 Excel 对比分析表"',
+        zhRules: [
+          { type: 'hard', tag: '硬规矩 · 重复 2 次', text: '所有金额统一为万元并固定保留两位小数，表头明确标注统计口径。' },
+          { type: 'hard', tag: '硬规矩 · 重复 2 次', text: '缺失值标注为「—」而非 0，严禁私自填补未观测数据。' },
+          { type: 'pref', tag: '个人偏好', text: 'CSV 导出统一使用 UTF-8-SIG 编码，避免 Excel 打开中文乱码。' }
+        ],
+        enRules: [
+          { type: 'hard', tag: 'Hard Rule · 2x', text: 'Normalize all currency columns to consistent units with 2 decimals and clear headers.' },
+          { type: 'hard', tag: 'Hard Rule · 2x', text: 'Mark missing values explicitly as "—" instead of silently imputing zeros.' },
+          { type: 'pref', tag: 'Preference', text: 'Export CSVs in UTF-8-SIG so Excel renders international characters cleanly.' }
+        ],
+        zhOff: [
+          '同一张表里万元和元混写，小数位时而 1 位时而 4 位。',
+          '把缺失月份悄悄填成了 0，直接拉低了同比均值。',
+          '导出的 CSV 用 Excel 双击打开满屏中文乱码。'
+        ],
+        enOff: [
+          'Mixes thousands and raw units across adjacent columns with inconsistent decimals.',
+          'Replaces missing periods with 0, silently corrupting averages and YoY ratios.',
+          'Exports raw UTF-8 CSV that breaks characters when opened in Excel.'
+        ],
+        zhOn: [
+          '自动统一计量单位、两位小数精度与缺失值符号，并在表头补全统计口径。',
+          '交稿前校验合计行公式与 UTF-8-SIG 编码，双击 Excel 直接可用。',
+          '所有分析口径只留抽象规则，绝不把具体公司财报数字写入本地习惯库。'
+        ],
+        enOn: [
+          'Enforces consistent units, 2-decimal formatting, explicit missing markers, and header notes.',
+          'Verifies totals and UTF-8-SIG encoding before handoff.',
+          'Stores only abstract modeling standards — never your client numbers.'
+        ]
+      },
+      {
+        id: 'video',
+        zhTab: '视频与网页',
+        enTab: 'Video & Web',
+        zhPrompt: '为新功能做一版小红书竖屏演示视频和配套落地页。',
+        enPrompt: 'Produce a vertical demo clip and a matching product landing page.',
+        cmd: 'python3 habit_evolver.py guide --task "小红书竖屏演示视频与产品落地页"',
+        zhRules: [
+          { type: 'hard', tag: '硬规矩 · 重复 3 次', text: '小红书视频默认采用 9:20（1080×2400）比例，预留顶部状态栏与底部文案安全区。' },
+          { type: 'hard', tag: '硬规矩 · 重复 2 次', text: '网页设计拒绝廉价暗黑霓虹套模板，坚持清晰层级、克制配色与真机断点适配。' },
+          { type: 'pref', tag: '个人偏好', text: '独立封面锁定 3:4 安全区，正文中文与英文数字间保持自然呼吸感。' }
+        ],
+        enRules: [
+          { type: 'hard', tag: 'Hard Rule · 3x', text: 'Match exact target platform aspect ratio and keep captions inside UI safe zones.' },
+          { type: 'hard', tag: 'Hard Rule · 2x', text: 'Avoid cliché dark-neon SaaS templates; prioritize clear hierarchy and responsive breakpoints.' },
+          { type: 'pref', tag: 'Preference', text: 'Frame standalone covers to 3:4 safe margins and keep typography calm and scannable.' }
+        ],
+        zhOff: [
+          '默认按 16:9 或 9:16 随意导出，发到小红书后底部字幕直接被账号文案遮挡。',
+          '落地页又套了一套千篇一律的黑底紫光渐变卡片，一眼“AI 味”。',
+          '每次做视频和页面都要把尺寸规范和审美要求重新发一遍。'
+        ],
+        enOff: [
+          'Exports an arbitrary aspect ratio so captions collide with the platform bottom bar.',
+          'Generates a generic dark-purple SaaS card template that looks instantly synthetic.',
+          'Forces you to re-explain dimensions and design taste on every new project.'
+        ],
+        zhOn: [
+          '开工即自动锁定 9:20 画幅、3:4 封面安全区与克制视觉体系。',
+          '交稿前按自检清单核对安全区裁切、响应式断点与对比度后再交付。',
+          '你每一轮审美微调都会被沉淀下来，越用越懂你的个人品味。'
+        ],
+        enOn: [
+          'Locks platform dimensions, safe margins, and your design system before a single pixel renders.',
+          'Runs a pre-delivery audit on safe zones, responsive layout, and readability.',
+          'Captures every taste refinement so future projects match your aesthetic automatically.'
+        ]
+      }
+    ];
+
+    let lang = 'zh';
+    let currentScenario = 'doc';
+    let modeOn = true;
+    let installMode = 'cli';
+
+    function renderI18n() {
+      document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      document.querySelectorAll('[data-zh]').forEach(el => {
+        el.textContent = lang === 'zh' ? el.dataset.zh : el.dataset.en;
+      });
+      document.getElementById('lang-zh').classList.toggle('active', lang === 'zh');
+      document.getElementById('lang-en').classList.toggle('active', lang === 'en');
+      renderTabs();
+      renderWorkbench();
+      renderInstall();
+    }
+
+    function renderTabs() {
+      const wrap = document.getElementById('scenario-tabs');
+      wrap.innerHTML = '';
+      SCENARIOS.forEach(s => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.role = 'tab';
+        btn.className = 'wb-tab' + (s.id === currentScenario ? ' active' : '');
+        btn.setAttribute('aria-selected', s.id === currentScenario ? 'true' : 'false');
+        btn.textContent = lang === 'zh' ? s.zhTab : s.enTab;
+        btn.addEventListener('click', () => {
+          currentScenario = s.id;
+          renderTabs();
+          renderWorkbench();
+        });
+        wrap.appendChild(btn);
+      });
+    }
+
+    function renderWorkbench() {
+      const s = SCENARIOS.find(x => x.id === currentScenario);
+      document.getElementById('left-label').textContent = lang === 'zh' ? '你在新对话发出的任务' : 'Your prompt in a brand-new chat';
+      document.getElementById('prompt-text').textContent = lang === 'zh' ? s.zhPrompt : s.enPrompt;
+      document.getElementById('rules-label').textContent = modeOn
+        ? (lang === 'zh' ? '本地习惯库自动召回的专属规范' : 'Personal standards auto-recalled locally')
+        : (lang === 'zh' ? '当前加载的个人规范' : 'Personal standards loaded');
+
+      const rulesBox = document.getElementById('rules-box');
+      rulesBox.innerHTML = '';
+      if (!modeOn) {
+        const div = document.createElement('div');
+        div.className = 'rule-item';
+        div.style.color = 'var(--ink-muted)';
+        div.textContent = lang === 'zh'
+          ? '（空白记忆：新对话不知道你上周改了 3 遍的格式、口径与避坑要求）'
+          : '(Blank slate: this new chat has no idea about the standards you enforced last week.)';
+        rulesBox.appendChild(div);
+      } else {
+        const list = lang === 'zh' ? s.zhRules : s.enRules;
+        list.forEach(r => {
+          const div = document.createElement('div');
+          div.className = 'rule-item ' + r.type;
+          const badge = document.createElement('span');
+          badge.className = 'badge ' + (r.type === 'hard' ? 'badge-hard' : 'badge-pref');
+          badge.textContent = r.tag;
+          div.appendChild(badge);
+          div.appendChild(document.createTextNode(r.text));
+          rulesBox.appendChild(div);
+        });
+      }
+
+      document.getElementById('right-label').textContent = modeOn
+        ? (lang === 'zh' ? '开启后的 AI 执行与交稿表现' : 'Agent behavior with Habit-Evolver')
+        : (lang === 'zh' ? '常见翻车结果' : 'Typical repeated mistakes');
+
+      const outBox = document.getElementById('output-box');
+      outBox.innerHTML = '';
+      const items = modeOn ? (lang === 'zh' ? s.zhOn : s.enOn) : (lang === 'zh' ? s.zhOff : s.enOff);
+      items.forEach(txt => {
+        const div = document.createElement('div');
+        div.className = 'rule-item ' + (modeOn ? 'pass' : 'warn');
+        div.textContent = (modeOn ? '✓ ' : '✕ ') + txt;
+        outBox.appendChild(div);
+      });
+
+      document.getElementById('cmd-preview').textContent = modeOn
+        ? '$ ' + s.cmd
+        : (lang === 'zh' ? '# 未接入 Habit-Evolver：每次只能手动重复贴提示词' : '# No Habit-Evolver: re-explaining preferences manually every session');
+
+      document.getElementById('mode-off').classList.toggle('active', !modeOn);
+      document.getElementById('mode-on').classList.toggle('active', modeOn);
+    }
+
+    function renderInstall() {
+      const preset = document.getElementById('preset-select').value;
+      const codeEl = document.getElementById('install-code');
+      if (installMode === 'cli') {
+        codeEl.textContent =
+`git clone https://github.com/ConnorAILaurent/habit-evolver.git
+cd habit-evolver
+./install.sh --preset ${preset} --with-rule --schedule 23:30`;
+      } else {
+        codeEl.textContent = lang === 'zh'
+          ? `帮我从 https://github.com/ConnorAILaurent/habit-evolver 下载或打开本机 habit-evolver 文件夹，运行 ./install.sh --preset ${preset} --with-rule --schedule 23:30 完成安装，并按 skill/references/automation-prompt.md 帮我配置每晚自动学习工作习惯。`
+          : `Clone https://github.com/ConnorAILaurent/habit-evolver, run ./install.sh --preset ${preset} --with-rule --schedule 23:30 to install Habit-Evolver locally, and configure the nightly learning task using skill/references/automation-prompt.md.`;
+      }
+      document.getElementById('inst-cli').classList.toggle('active', installMode === 'cli');
+      document.getElementById('inst-cli').classList.toggle('on', installMode === 'cli');
+      document.getElementById('inst-ai').classList.toggle('active', installMode === 'ai');
+      document.getElementById('inst-ai').classList.toggle('on', installMode === 'ai');
+    }
+
+    document.getElementById('lang-zh').addEventListener('click', () => { lang = 'zh'; renderI18n(); });
+    document.getElementById('lang-en').addEventListener('click', () => { lang = 'en'; renderI18n(); });
+    document.getElementById('mode-off').addEventListener('click', () => { modeOn = false; renderWorkbench(); });
+    document.getElementById('mode-on').addEventListener('click', () => { modeOn = true; renderWorkbench(); });
+    document.getElementById('inst-cli').addEventListener('click', () => { installMode = 'cli'; renderInstall(); });
+    document.getElementById('inst-ai').addEventListener('click', () => { installMode = 'ai'; renderInstall(); });
+    document.getElementById('preset-select').addEventListener('change', renderInstall);
+
+    document.getElementById('copy-install').addEventListener('click', async () => {
+      const txt = document.getElementById('install-code').textContent;
+      const btn = document.getElementById('copy-install');
+      try {
+        await navigator.clipboard.writeText(txt);
+        btn.textContent = lang === 'zh' ? '已复制' : 'Copied';
+        setTimeout(() => { btn.textContent = lang === 'zh' ? '复制' : 'Copy'; }, 1600);
+      } catch {
+        btn.textContent = lang === 'zh' ? '请手动复制' : 'Select & Copy';
+      }
+    });
+
+    renderI18n();
+  </script>
+</body>
+</html>

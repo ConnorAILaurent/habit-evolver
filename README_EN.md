@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">中文文档</a> · <b>English</b> · <a href="presets/README.md">Domain Presets</a> · <a href="skill/references/automation-prompt.md">Daily Automation</a>
+  <a href="README.md">中文文档</a> · <b>English</b> · <a href="https://connorailaurent.github.io/habit-evolver/">Interactive Showcase</a> · <a href="presets/README.md">Domain Presets</a> · <a href="skill/references/automation-prompt.md">Daily Automation</a>
 </p>
 
 ---
