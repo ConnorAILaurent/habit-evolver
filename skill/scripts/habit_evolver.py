@@ -653,6 +653,7 @@ def build_checklist(memory_dir: pathlib.Path, task_desc: str, domains: list[str]
 def _extract_user_texts_from_jsonl(path: pathlib.Path) -> list[str]:
     """Read-only parser supporting Antigravity, Codex, and Claude Code JSONL transcripts."""
     texts: list[str] = []
+    seen_in_file: set[str] = set()
     try:
         raw_lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
     except Exception:
@@ -665,8 +666,15 @@ def _extract_user_texts_from_jsonl(path: pathlib.Path) -> list[str]:
             obj = json.loads(line)
         except Exception:
             continue
+        if not isinstance(obj, dict):
+            continue
+        top_type = str(obj.get("type") or "").lower()
+        role = str(obj.get("role") or top_type).lower()
+        if top_type in {"planner_response", "generic", "system_message", "assistant", "tool_result", "system"}:
+            continue
+        if str(obj.get("source") or "").upper() == "MODEL":
+            continue
         candidates: list[str] = []
-        role = str(obj.get("role") or obj.get("type") or "").lower()
         if role in {"user", "user_input", "human"}:
             for k in ("text", "content", "message", "prompt"):
                 v = obj.get(k)
@@ -681,7 +689,11 @@ def _extract_user_texts_from_jsonl(path: pathlib.Path) -> list[str]:
         payload = obj.get("payload") or obj.get("userInput") or obj.get("user_input")
         if isinstance(payload, dict):
             p_role = str(payload.get("role") or payload.get("type") or "").lower()
-            if p_role in {"user", "user_message", ""} and not role.startswith("assistant"):
+            is_user_envelope = (
+                p_role in {"user", "user_message"}
+                or ("userInput" in obj or "user_input" in obj)
+            )
+            if is_user_envelope and not role.startswith("assistant"):
                 for k in ("text", "content", "message", "userResponse"):
                     v = payload.get(k)
                     if isinstance(v, str) and v.strip():
@@ -691,11 +703,27 @@ def _extract_user_texts_from_jsonl(path: pathlib.Path) -> list[str]:
                             if isinstance(part, dict) and isinstance(part.get("text"), str):
                                 candidates.append(part["text"])
         for c in candidates:
+            m = re.search(r"<USER_REQUEST>(.*?)</USER_REQUEST>", c, re.S)
+            if m:
+                c = m.group(1)
             c_clean = c.strip()
             if not c_clean or len(c_clean) < 6 or len(c_clean) > 1200:
                 continue
-            if c_clean.startswith(("<SYSTEM_MESSAGE>", "<CONTEXT_SUMMARY>", "{")):
+            low = c_clean.lower()
+            if c_clean.startswith((
+                "<SYSTEM_MESSAGE>",
+                "<CONTEXT_SUMMARY>",
+                "<environment_context>",
+                "<send_user_message_question_reply>",
+                "{",
+                "# ",
+                "assistant:",
+                "[",
+            )) or "progress_state.json" in low or "agents.md" in low or "context_summary" in low:
                 continue
+            if c_clean in seen_in_file:
+                continue
+            seen_in_file.add(c_clean)
             texts.append(c_clean)
     return texts
 
