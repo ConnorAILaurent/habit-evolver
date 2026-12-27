@@ -601,7 +601,7 @@
         <div class="hero-head">
           <div class="version-pill">
             <span class="version-dot" aria-hidden="true"></span>
-            <span data-zh="v1.1.0 开源发布 · 纯本地 Python 标准库 · MIT 协议" data-en="v1.1.0 Open Source · Pure Python Stdlib · MIT License">v1.1.0 开源发布 · 纯本地 Python 标准库 · MIT 协议</span>
+            <span data-zh="v1.2.0 开源发布 · macOS / Linux / Windows 原生支持 · MIT 协议" data-en="v1.2.0 Open Source · macOS, Linux & Windows Native · MIT License">v1.2.0 开源发布 · macOS / Linux / Windows 原生支持 · MIT 协议</span>
           </div>
           <h1 data-zh="让你的 AI 记住你的交付习惯，不再在每个新对话重犯老错" data-en="Teach your AI your craft standards once. Stop repeating the same corrections.">让你的 AI 记住你的交付习惯，不再在每个新对话重犯老错</h1>
           <p class="lead" data-zh="无论你是写文档、做 PPT、核表格、剪视频、画网页还是写代码，Habit-Evolver 都会在你的电脑本地沉淀你的个性化标准与避坑经验，开工前自动生成规范指引，交稿前逐项自检，每晚静默进化。" data-en="Whether you ship documents, slides, spreadsheets, videos, web UI, or code, Habit-Evolver builds a local, privacy-safe habit ledger on your machine — generating pre-task guidance, running pre-delivery checklists, and evolving nightly.">无论你是写文档、做 PPT、核表格、剪视频、画网页还是写代码，Habit-Evolver 都会在你的电脑本地沉淀你的个性化标准与避坑经验，开工前自动生成规范指引，交稿前逐项自检，每晚静默进化。</p>
@@ -664,8 +664,8 @@
           </div>
           <div class="step-box">
             <div class="step-num">4</div>
-            <h3 data-zh="每晚静默定时复盘" data-en="Nightly silent mining">每晚静默定时复盘</h3>
-            <p data-zh="通过 macOS LaunchAgent 或 Linux Cron 只读扫描近 24 小时本地日志，脱敏后产出次日待审阅简报，休眠错过也会自动补跑。" data-en="A zero-token macOS LaunchAgent or Linux Cron scans the last 24h of local transcripts read-only, redacts PII, and stages a daily digest for review.">通过 macOS LaunchAgent 或 Linux Cron 只读扫描近 24 小时本地日志，脱敏后产出次日待审阅简报，休眠错过也会自动补跑。</p>
+            <h3 data-zh="每晚静默复盘 + 可选语义精炼" data-en="Nightly mining + semantic mode">每晚静默复盘 + 可选语义精炼</h3>
+            <p data-zh="支持 macOS LaunchAgent、Linux Cron 与 Windows 计划任务零 Token 静默挖掘；并可选本地 Ollama 或导出式语义精炼捕获隐性审美偏好。" data-en="Zero-token nightly mining via macOS LaunchAgent, Linux Cron, or Windows Task Scheduler, plus opt-in local Ollama or prompt-export semantic distillation.">支持 macOS LaunchAgent、Linux Cron 与 Windows 计划任务零 Token 静默挖掘；并可选本地 Ollama 或导出式语义精炼捕获隐性审美偏好。</p>
           </div>
         </div>
       </div>
@@ -722,8 +722,9 @@
               </select>
             </div>
             <div class="mode-switch" role="group" aria-label="Install method">
-              <button class="mode-btn active on" id="inst-cli" type="button" data-zh="终端一键安装" data-en="Terminal">终端一键安装</button>
-              <button class="mode-btn" id="inst-ai" type="button" data-zh="让 AI 自动装（零代码）" data-en="Ask Your AI">让 AI 自动装（零代码）</button>
+              <button class="mode-btn active on" id="inst-cli" type="button" data-zh="macOS / Linux" data-en="macOS / Linux">macOS / Linux</button>
+              <button class="mode-btn" id="inst-win" type="button" data-zh="Windows (PowerShell)" data-en="Windows (PowerShell)">Windows (PowerShell)</button>
+              <button class="mode-btn" id="inst-ai" type="button" data-zh="让 AI 自动装" data-en="Ask Your AI">让 AI 自动装</button>
             </div>
           </div>
           <div class="code-box">
@@ -764,11 +765,11 @@
               </li>
               <li>
                 <strong>OpenAI Codex &amp; Claude Code</strong>
-                <span data-zh="标准 SKILL.md 同源软链，且每晚自动兼容解析两端本机对话日志。" data-en="Canonical SKILL.md symlinked across both clients, with read-only local transcript mining.">标准 SKILL.md 同源软链，且每晚自动兼容解析两端本机对话日志。</span>
+                <span data-zh="支持 --with-hooks 一键挂载 Claude Code 原生 UserPromptSubmit Hook 与 Codex AGENTS.md 隔离规则块，卸载无损还原。" data-en="--with-hooks safely installs a native Claude Code UserPromptSubmit hook and a marker-bounded Codex AGENTS.md block.">支持 --with-hooks 一键挂载 Claude Code 原生 UserPromptSubmit Hook 与 Codex AGENTS.md 隔离规则块，卸载无损还原。</span>
               </li>
               <li>
                 <strong>Cursor · Gemini CLI · Windsurf</strong>
-                <span data-zh="安装脚本自动探测已安装的客户端目录并建立软链，一处沉淀，多端共享。" data-en="Installer auto-detects installed clients and symlinks the same local habit store.">安装脚本自动探测已安装的客户端目录并建立软链，一处沉淀，多端共享。</span>
+                <span data-zh="自动写入 Cursor 原生 .mdc 自动生效规则并软链全端技能目录，一处沉淀，六端共享。" data-en="Installs a native Cursor .mdc alwaysApply rule and symlinks skills across all detected clients.">自动写入 Cursor 原生 .mdc 自动生效规则并软链全端技能目录，一处沉淀，六端共享。</span>
               </li>
             </ul>
           </div>
@@ -1042,16 +1043,22 @@
         codeEl.textContent =
 `git clone https://github.com/ConnorAILaurent/habit-evolver.git
 cd habit-evolver
-./install.sh --preset ${preset} --with-rule --schedule 23:30`;
+./install.sh --preset ${preset} --with-hooks --schedule 23:30`;
+      } else if (installMode === 'win') {
+        codeEl.textContent =
+`git clone https://github.com/ConnorAILaurent/habit-evolver.git
+cd habit-evolver
+powershell -ExecutionPolicy Bypass -File .\\install.ps1 -Preset ${preset} -WithHooks -Schedule 23:30`;
       } else {
         codeEl.textContent = lang === 'zh'
-          ? `帮我从 https://github.com/ConnorAILaurent/habit-evolver 下载或打开本机 habit-evolver 文件夹，运行 ./install.sh --preset ${preset} --with-rule --schedule 23:30 完成安装，并按 skill/references/automation-prompt.md 帮我配置每晚自动学习工作习惯。`
-          : `Clone https://github.com/ConnorAILaurent/habit-evolver, run ./install.sh --preset ${preset} --with-rule --schedule 23:30 to install Habit-Evolver locally, and configure the nightly learning task using skill/references/automation-prompt.md.`;
+          ? `帮我从 https://github.com/ConnorAILaurent/habit-evolver 下载或打开本机 habit-evolver 文件夹，按我当前系统运行 ./install.sh --preset ${preset} --with-hooks --schedule 23:30（Windows 运行 install.ps1 -Preset ${preset} -WithHooks -Schedule 23:30）完成安装，并开启每晚自动学习工作习惯。`
+          : `Clone https://github.com/ConnorAILaurent/habit-evolver, run ./install.sh --preset ${preset} --with-hooks --schedule 23:30 (or install.ps1 -Preset ${preset} -WithHooks -Schedule 23:30 on Windows) to install Habit-Evolver locally with native client hooks.`;
       }
-      document.getElementById('inst-cli').classList.toggle('active', installMode === 'cli');
-      document.getElementById('inst-cli').classList.toggle('on', installMode === 'cli');
-      document.getElementById('inst-ai').classList.toggle('active', installMode === 'ai');
-      document.getElementById('inst-ai').classList.toggle('on', installMode === 'ai');
+      ['cli', 'win', 'ai'].forEach(m => {
+        const el = document.getElementById('inst-' + m);
+        el.classList.toggle('active', installMode === m);
+        el.classList.toggle('on', installMode === m);
+      });
     }
 
     document.getElementById('lang-zh').addEventListener('click', () => { lang = 'zh'; renderI18n(); });
@@ -1059,6 +1066,7 @@ cd habit-evolver
     document.getElementById('mode-off').addEventListener('click', () => { modeOn = false; renderWorkbench(); });
     document.getElementById('mode-on').addEventListener('click', () => { modeOn = true; renderWorkbench(); });
     document.getElementById('inst-cli').addEventListener('click', () => { installMode = 'cli'; renderInstall(); });
+    document.getElementById('inst-win').addEventListener('click', () => { installMode = 'win'; renderInstall(); });
     document.getElementById('inst-ai').addEventListener('click', () => { installMode = 'ai'; renderInstall(); });
     document.getElementById('preset-select').addEventListener('change', renderInstall);
 

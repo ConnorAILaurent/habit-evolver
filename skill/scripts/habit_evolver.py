@@ -44,6 +44,9 @@ import re
 import shutil
 import subprocess
 import sys
+import urllib.error
+import urllib.parse
+import urllib.request
 from collections import Counter
 from typing import Any
 
@@ -217,6 +220,11 @@ REDACT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 
 LAUNCHD_LABEL = "io.github.habit-evolver.daily"
 CRON_MARKER = "# habit-evolver-daily"
+WIN_TASK_NAME = "HabitEvolverDaily"
+CODEX_BLOCK_START = "<!-- habit-evolver:start -->"
+CODEX_BLOCK_END = "<!-- habit-evolver:end -->"
+CLAUDE_HOOK_MARKER = "claude_hook.py"
+LOCALHOST_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 
 def default_memory_dir() -> pathlib.Path:
@@ -779,6 +787,8 @@ def mine_daily_candidates(
                 s = sent.strip()
                 if len(s) < 8 or len(s) > 260:
                     continue
+                if s.lower().startswith(("assistant:", "system:", "[", "<")):
+                    continue
                 matched_cues = [m.group(0) for p in CORRECTION_CUES if (m := p.search(s))]
                 if not matched_cues:
                     continue
@@ -914,6 +924,8 @@ def adopt_candidates(
             domain=c["domain"],
             title=c["title"],
             rule=c["rule"],
+            check_rule=c.get("check_rule", ""),
+            anti_pattern=c.get("anti_pattern", ""),
             priority=c.get("suggested_priority", "preference"),
             source="daily_mine",
             tags=c.get("cues", []),
@@ -983,8 +995,50 @@ def build_cron_line(script_path: pathlib.Path, memory_dir: pathlib.Path, hour: i
     )
 
 
-def install_schedule(memory_dir: pathlib.Path, hour: int, minute: int, dry_run: bool = False) -> dict[str, Any]:
+def build_windows_schtasks_args(script_path: pathlib.Path, memory_dir: pathlib.Path, hour: int, minute: int) -> list[str]:
+    tr_cmd = (
+        f'"{sys.executable}" "{script_path.resolve()}" '
+        f'--memory-dir "{memory_dir.resolve()}" mine-daily --lookback-hours 24'
+    )
+    return [
+        "schtasks",
+        "/Create",
+        "/SC",
+        "DAILY",
+        "/TN",
+        WIN_TASK_NAME,
+        "/TR",
+        tr_cmd,
+        "/ST",
+        f"{hour:02d}:{minute:02d}",
+        "/F",
+    ]
+
+
+def _normalize_platform(target_platform: str | None) -> str:
+    if target_platform and target_platform != "auto":
+        low = target_platform.lower()
+        if low in {"mac", "macos", "darwin"}:
+            return "darwin"
+        if low in {"win", "win32", "windows"}:
+            return "windows"
+        return "linux"
     sys_name = platform.system().lower()
+    if sys_name == "darwin":
+        return "darwin"
+    if sys_name == "windows" or sys.platform == "win32":
+        return "windows"
+    return "linux"
+
+
+def install_schedule(
+    memory_dir: pathlib.Path,
+    hour: int,
+    minute: int,
+    dry_run: bool = False,
+    target_platform: str | None = None,
+) -> dict[str, Any]:
+    sys_name = _normalize_platform(target_platform)
     script_path = pathlib.Path(__file__)
     if sys_name == "darwin":
         plist_content = build_launchd_plist(script_path, memory_dir, hour, minute)
@@ -1002,6 +1056,26 @@ def install_schedule(memory_dir: pathlib.Path, hour: int, minute: int, dry_run: 
             "schedule": f"每日 {hour:02d}:{minute:02d} 自动只读挖掘最近 24h 习惯候选",
             "stderr": res.stderr.strip(),
         }
+    if sys_name == "windows":
+        args = build_windows_schtasks_args(script_path, memory_dir, hour, minute)
+        cmd_str = " ".join(args)
+        if dry_run:
+            return {
+                "status": "DRY_RUN",
+                "platform": "windows-schtasks",
+                "task_name": WIN_TASK_NAME,
+                "command": args,
+                "command_str": cmd_str,
+            }
+        res = subprocess.run(args, capture_output=True, text=True)
+        return {
+            "status": "INSTALLED" if res.returncode == 0 else "SCHTASKS_ERROR",
+            "platform": "windows-schtasks",
+            "task_name": WIN_TASK_NAME,
+            "schedule": f"每日 {hour:02d}:{minute:02d} 自动只读挖掘最近 24h 习惯候选",
+            "command_str": cmd_str,
+            "stderr": res.stderr.strip(),
+        }
     cron_line = build_cron_line(script_path, memory_dir, hour, minute)
     if dry_run:
         return {"status": "DRY_RUN", "platform": "cron", "cron_line": cron_line}
@@ -1017,8 +1091,8 @@ def install_schedule(memory_dir: pathlib.Path, hour: int, minute: int, dry_run: 
     }
 
 
-def uninstall_schedule() -> dict[str, Any]:
-    sys_name = platform.system().lower()
+def uninstall_schedule(target_platform: str | None = None) -> dict[str, Any]:
+    sys_name = _normalize_platform(target_platform)
     if sys_name == "darwin":
         plist_path = pathlib.Path.home() / "Library/LaunchAgents" / f"{LAUNCHD_LABEL}.plist"
         if plist_path.exists():
@@ -1026,6 +1100,13 @@ def uninstall_schedule() -> dict[str, Any]:
             plist_path.unlink(missing_ok=True)
             return {"status": "UNINSTALLED", "platform": "macos-launchd", "plist_path": str(plist_path)}
         return {"status": "NOT_INSTALLED", "platform": "macos-launchd", "plist_path": str(plist_path)}
+    if sys_name == "windows":
+        res = subprocess.run(["schtasks", "/Delete", "/TN", WIN_TASK_NAME, "/F"], capture_output=True, text=True)
+        return {
+            "status": "UNINSTALLED" if res.returncode == 0 else "NOT_INSTALLED",
+            "platform": "windows-schtasks",
+            "task_name": WIN_TASK_NAME,
+        }
     cur = subprocess.run(["crontab", "-l"], capture_output=True, text=True)
     if cur.returncode != 0:
         return {"status": "NOT_INSTALLED", "platform": "cron"}
@@ -1034,7 +1115,417 @@ def uninstall_schedule() -> dict[str, Any]:
     return {"status": "UNINSTALLED", "platform": "cron"}
 
 
+DEFAULT_ANTIGRAVITY_RULE = """---
+trigger: always_on
+---
+
+# Habit-Evolver 通用个性化经验学习自动规则
+
+制作或修改文档、报告、视频、动效、表格、PPT、产品原型、网页或代码时（纯闲聊跳过）：
+1. 若本机 `~/.habit-evolver/habits_store.json` 存在且含活跃条目，开工前先运行 `python3 ~/.agents/skills/habit-evolver/scripts/habit_evolver.py guide --task "<本轮任务>"`，严格遵守命中的 `🔴 必守硬规矩`、`🟡 偏好` 与 `🚫 历史踩坑禁区`。
+2. 交稿前运行 `checklist` 对照个人验收标准核对，不达标先自行修好。
+3. 用户明确说“记住 / 以后一律 / 下次不要再……”时，抽象为无敏感数据的通用规则调用 `add` 持久化（同类纠错 ≥2 次自动升硬规矩）。
+"""
+
+DEFAULT_CURSOR_MDC = """---
+description: Habit-Evolver local personal deliverable standards & self-evolution workflow
+alwaysApply: true
+---
+
+# Habit-Evolver — Local Experience-Learning Rule (Cursor)
+
+When creating, editing, or reviewing recurring deliverables (documents, slides, spreadsheets, videos, web UI, or code), if `~/.habit-evolver/habits_store.json` exists:
+1. Run `python3 ~/.agents/skills/habit-evolver/scripts/habit_evolver.py guide --task "<task>" --top-k 10` before starting and follow matched Hard Rules & Preferences.
+2. Run `checklist --task "<task>"` before handoff and fix misses first.
+3. Persist explicit standing rules via `habit_evolver.py add` (never store secrets or client confidential data).
+"""
+
+DEFAULT_CODEX_BLOCK = (
+    f"{CODEX_BLOCK_START}\n"
+    "## Habit-Evolver（本地个性化工作习惯自进化规则）\n\n"
+    "制作或修改文档、报告、PPT、表格、视频、产品原型、网页或代码交付物时（纯闲聊跳过）：\n"
+    "1. 若本机 `~/.habit-evolver/habits_store.json` 存在且含活跃条目，开工前先运行 "
+    "`python3 ~/.agents/skills/habit-evolver/scripts/habit_evolver.py guide --task \"<任务描述>\"`，"
+    "严格遵守命中的 `🔴 硬规矩` 与 `🟡 偏好`，规避 `🚫 历史踩坑禁区`。\n"
+    "2. 交稿前运行 `checklist --task \"<任务描述>\"` 自检不达标项并先行修好。\n"
+    "3. 用户明确提出“记住 / 以后一律 / 下次不要再……”时，抽象为无敏感数据的通用规则调用 `habit_evolver.py add` 持久化；同类纠错 ≥2 次自动升硬规矩。\n"
+    f"{CODEX_BLOCK_END}\n"
+)
+
+
+def _read_template_or_default(rules_dir: pathlib.Path | None, filename: str, fallback: str) -> str:
+    if rules_dir and (rules_dir / filename).exists():
+        return (rules_dir / filename).read_text(encoding="utf-8")
+    return fallback
+
+
+def install_native_hooks(
+    clients: list[str] | None = None,
+    rules_dir: pathlib.Path | None = None,
+    home_dir: pathlib.Path | None = None,
+) -> dict[str, Any]:
+    """Install native auto-trigger rules/hooks across Antigravity, Cursor, Claude Code, and Codex."""
+    home = (home_dir or pathlib.Path.home()).expanduser()
+    requested = [c.strip().lower() for c in (clients or ["auto"]) if c.strip()]
+    auto_mode = "auto" in requested or "all" in requested
+    force_all = "all" in requested
+    results: dict[str, Any] = {}
+
+    # 1. Antigravity always_on rule
+    if force_all or "antigravity" in requested or (auto_mode and ((home / ".gemini").exists() or True)):
+        if force_all or "antigravity" in requested or auto_mode:
+            rule_path = home / ".gemini/config/rules/habit-evolver.md"
+            rule_path.parent.mkdir(parents=True, exist_ok=True)
+            content = _read_template_or_default(rules_dir, "antigravity-habit-evolver.md", DEFAULT_ANTIGRAVITY_RULE)
+            rule_path.write_text(content, encoding="utf-8")
+            results["antigravity"] = {"status": "INSTALLED", "path": str(rule_path)}
+
+    # 2. Cursor native .mdc rule
+    if force_all or "cursor" in requested or (auto_mode and (home / ".cursor").exists()):
+        mdc_path = home / ".cursor/rules/habit-evolver.mdc"
+        mdc_path.parent.mkdir(parents=True, exist_ok=True)
+        content = _read_template_or_default(rules_dir, "cursor-habit-evolver.mdc", DEFAULT_CURSOR_MDC)
+        mdc_path.write_text(content, encoding="utf-8")
+        results["cursor"] = {"status": "INSTALLED", "path": str(mdc_path)}
+
+    # 3. Claude Code native UserPromptSubmit hook (safely merged into ~/.claude/settings.json)
+    if force_all or "claude" in requested or (auto_mode and (home / ".claude").exists()):
+        settings_path = home / ".claude/settings.json"
+        settings_path.parent.mkdir(parents=True, exist_ok=True)
+        hook_script = (pathlib.Path(__file__).resolve().parent / "claude_hook.py")
+        hook_cmd = f'"{sys.executable}" "{hook_script}"'
+        data: dict[str, Any] = {}
+        if settings_path.exists():
+            try:
+                loaded = json.loads(settings_path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    data = loaded
+            except Exception:
+                results["claude"] = {"status": "SKIPPED_INVALID_JSON", "path": str(settings_path)}
+                data = None  # type: ignore[assignment]
+        if data is not None:
+            hooks_obj = data.setdefault("hooks", {})
+            if not isinstance(hooks_obj, dict):
+                hooks_obj = {}
+                data["hooks"] = hooks_obj
+            ups = hooks_obj.setdefault("UserPromptSubmit", [])
+            if not isinstance(ups, list):
+                ups = []
+                hooks_obj["UserPromptSubmit"] = ups
+            # Remove stale Habit-Evolver hook entries before inserting fresh idempotent entry
+            cleaned = []
+            for entry in ups:
+                if isinstance(entry, dict):
+                    inner = entry.get("hooks", [])
+                    if isinstance(inner, list) and any(
+                        isinstance(h, dict) and CLAUDE_HOOK_MARKER in str(h.get("command", ""))
+                        for h in inner
+                    ):
+                        continue
+                cleaned.append(entry)
+            cleaned.append({
+                "matcher": "*",
+                "hooks": [{"type": "command", "command": hook_cmd, "timeout": 5}],
+            })
+            hooks_obj["UserPromptSubmit"] = cleaned
+            settings_path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            results["claude"] = {"status": "INSTALLED", "path": str(settings_path), "command": hook_cmd}
+
+    # 4. OpenAI Codex global AGENTS.md marker-bounded block (never touches user's existing rules)
+    if force_all or "codex" in requested or (auto_mode and (home / ".codex").exists()):
+        agents_path = home / ".codex/AGENTS.md"
+        agents_path.parent.mkdir(parents=True, exist_ok=True)
+        block = _read_template_or_default(rules_dir, "codex-agents-block.md", DEFAULT_CODEX_BLOCK).strip()
+        existing = agents_path.read_text(encoding="utf-8") if agents_path.exists() else ""
+        pattern = re.compile(re.escape(CODEX_BLOCK_START) + r".*?" + re.escape(CODEX_BLOCK_END), re.S)
+        if pattern.search(existing):
+            updated = pattern.sub(block, existing)
+            agents_path.write_text(updated, encoding="utf-8")
+            results["codex"] = {"status": "UPDATED", "path": str(agents_path)}
+        elif "habit-evolver" in existing.lower() and "codex" not in requested:
+            results["codex"] = {"status": "ALREADY_CONFIGURED", "path": str(agents_path)}
+        else:
+            sep = "\n\n" if existing.strip() else ""
+            agents_path.write_text(existing.rstrip() + sep + block + "\n", encoding="utf-8")
+            results["codex"] = {"status": "INSTALLED", "path": str(agents_path)}
+
+    return {"status": "OK", "hooks": results}
+
+
+def uninstall_native_hooks(home_dir: pathlib.Path | None = None) -> dict[str, Any]:
+    """Cleanly remove Habit-Evolver hooks/rules without disturbing user's other client settings."""
+    home = (home_dir or pathlib.Path.home()).expanduser()
+    removed: dict[str, str] = {}
+
+    for key, path in (
+        ("antigravity", home / ".gemini/config/rules/habit-evolver.md"),
+        ("cursor", home / ".cursor/rules/habit-evolver.mdc"),
+    ):
+        if path.exists():
+            path.unlink(missing_ok=True)
+            removed[key] = f"removed:{path}"
+
+    settings_path = home / ".claude/settings.json"
+    if settings_path.exists():
+        try:
+            data = json.loads(settings_path.read_text(encoding="utf-8"))
+            ups = data.get("hooks", {}).get("UserPromptSubmit", []) if isinstance(data, dict) else []
+            if isinstance(ups, list):
+                kept = [
+                    e for e in ups
+                    if not (
+                        isinstance(e, dict)
+                        and isinstance(e.get("hooks"), list)
+                        and any(isinstance(h, dict) and CLAUDE_HOOK_MARKER in str(h.get("command", "")) for h in e["hooks"])
+                    )
+                ]
+                if len(kept) != len(ups):
+                    data["hooks"]["UserPromptSubmit"] = kept
+                    settings_path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                    removed["claude"] = f"cleaned:{settings_path}"
+        except Exception:
+            pass
+
+    agents_path = home / ".codex/AGENTS.md"
+    if agents_path.exists():
+        existing = agents_path.read_text(encoding="utf-8")
+        pattern = re.compile(r"\n*" + re.escape(CODEX_BLOCK_START) + r".*?" + re.escape(CODEX_BLOCK_END) + r"\n*", re.S)
+        if pattern.search(existing):
+            cleaned = pattern.sub("\n", existing).strip()
+            agents_path.write_text((cleaned + "\n") if cleaned else "", encoding="utf-8")
+            removed["codex"] = f"cleaned:{agents_path}"
+
+    return {"status": "OK", "removed": removed}
+
+
+def _extract_json_object_from_text(text: str) -> dict[str, Any]:
+    raw = text.strip()
+    fence = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", raw, re.S | re.I)
+    if fence:
+        raw = fence.group(1)
+    else:
+        start = raw.find("{")
+        end = raw.rfind("}")
+        if start != -1 and end > start:
+            raw = raw[start : end + 1]
+    obj = json.loads(raw)
+    if not isinstance(obj, dict):
+        raise ValueError("Semantic model response is not a JSON object.")
+    return obj
+
+
+def semantic_mine_candidates(
+    memory_dir: pathlib.Path,
+    lookback_hours: int = 24,
+    extra_roots: list[pathlib.Path] | None = None,
+    base_url: str = "http://127.0.0.1:11434/v1",
+    model: str = "qwen2.5:7b",
+    api_key_env: str = "OPENAI_API_KEY",
+    allow_remote: bool = False,
+    export_prompt_only: bool = False,
+    timeout: int = 90,
+    max_messages: int = 60,
+) -> dict[str, Any]:
+    """Optional semantic distillation catching subtle style/taste preferences beyond keyword cues.
+
+    Privacy firewall:
+    - Redacts all PII/credentials BEFORE building the prompt.
+    - Defaults to offline localhost Ollama (http://127.0.0.1:11434/v1).
+    - Blocks any non-localhost endpoint unless --allow-remote is explicitly passed.
+    - Supports --export-prompt-only (zero HTTP call) so any user can run it in their AI client.
+    """
+    store = load_store(memory_dir)
+    files = discover_transcript_files(extra_roots=extra_roots, lookback_hours=lookback_hours)
+
+    redacted_msgs: list[str] = []
+    seen_msgs: set[str] = set()
+    for fpath in files:
+        for msg in _extract_user_texts_from_jsonl(fpath):
+            redacted = redact_sensitive(msg).strip()
+            if len(redacted) < 10 or redacted in seen_msgs:
+                continue
+            seen_msgs.add(redacted)
+            redacted_msgs.append(redacted[:420])
+            if len(redacted_msgs) >= max_messages:
+                break
+        if len(redacted_msgs) >= max_messages:
+            break
+
+    domain_keys = list(store.get("domains", {}).keys())
+    existing_titles = [h["title"] for h in store.get("habits", []) if not h.get("archived")][:40]
+
+    sys_prompt = (
+        "You are a privacy-first personal workflow analyst. Extract ONLY reusable, abstract work habits, "
+        "formatting/aesthetic/structure standards, and recurring pitfall guards from the redacted user messages below. "
+        "Capture subtle preferences even when the user did not use explicit keywords like 'remember' or 'never'. "
+        "Ignore one-off project facts, secrets, client names, or trivial chatter. "
+        f"Valid domain keys: {', '.join(domain_keys)}. "
+        'Return strictly valid JSON: {"habits": [{"domain": "...", "title": "...", "rule": "...", '
+        '"check_rule": "...", "anti_pattern": "...", "priority": "preference"|"hard", "evidence_count": 1}]}'
+    )
+    user_prompt = (
+        "Already stored habit titles (skip exact duplicates unless strengthened):\n"
+        + ("\n".join(f"- {t}" for t in existing_titles) if existing_titles else "- (none yet)")
+        + "\n\nRedacted recent user messages:\n"
+        + ("\n".join(f"{i + 1}. {m}" for i, m in enumerate(redacted_msgs)) if redacted_msgs else "(no recent messages)")
+    )
+
+    staging_dir = memory_dir / "staging"
+    staging_dir.mkdir(parents=True, exist_ok=True)
+    day = today_iso()
+
+    if export_prompt_only:
+        prompt_path = staging_dir / f"semantic_prompt_{day}.md"
+        prompt_md = (
+            f"# Habit-Evolver 语义习惯精炼提示词（{day}）\n\n"
+            f"> 扫描近 {lookback_hours} 小时内 {len(files)} 份本地对话，已提取并脱敏 {len(redacted_msgs)} 条用户发言。\n"
+            "> 将下方内容直接发送给你的 AI 客户端，即可提炼隐藏审美、结构与风格习惯（零外部 API 调用）。\n\n"
+            "## System Instruction\n\n"
+            f"{sys_prompt}\n\n"
+            "## Redacted User Transcript Digest\n\n"
+            f"{user_prompt}\n"
+        )
+        prompt_path.write_text(prompt_md, encoding="utf-8")
+        return {
+            "status": "PROMPT_EXPORTED",
+            "sessions_scanned": len(files),
+            "messages_included": len(redacted_msgs),
+            "prompt_file": str(prompt_path),
+        }
+
+    if not redacted_msgs:
+        return {
+            "status": "NO_MESSAGES",
+            "sessions_scanned": len(files),
+            "candidates_count": 0,
+            "candidates": [],
+        }
+
+    parsed_url = urllib.parse.urlparse(base_url)
+    host = (parsed_url.hostname or "").lower()
+    if host not in LOCALHOST_HOSTS and not allow_remote:
+        return {
+            "status": "REMOTE_BLOCKED",
+            "detail": (
+                f"Refused non-localhost endpoint '{base_url}' for privacy safety. "
+                "Use local Ollama (http://127.0.0.1:11434/v1), pass --export-prompt-only, "
+                "or explicitly opt in with --allow-remote."
+            ),
+        }
+
+    endpoint = base_url.rstrip("/") + "/chat/completions"
+    req_body = json.dumps({
+        "model": model,
+        "temperature": 0.2,
+        "messages": [
+            {"role": "system", "content": sys_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+    }).encode("utf-8")
+    headers = {"Content-Type": "application/json"}
+    api_key = os.environ.get(api_key_env, "").strip()
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+
+    req = urllib.request.Request(endpoint, data=req_body, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            resp_data = json.loads(resp.read().decode("utf-8", errors="replace"))
+    except urllib.error.URLError as exc:
+        return {
+            "status": "ENDPOINT_UNREACHABLE",
+            "endpoint": endpoint,
+            "detail": f"Could not reach '{endpoint}': {exc}. Start local Ollama or use --export-prompt-only.",
+        }
+
+    content = ""
+    choices = resp_data.get("choices") or []
+    if choices and isinstance(choices[0], dict):
+        msg_obj = choices[0].get("message") or {}
+        content = str(msg_obj.get("content") or "")
+    parsed = _extract_json_object_from_text(content)
+    raw_habits = parsed.get("habits") if isinstance(parsed.get("habits"), list) else []
+
+    candidates: list[dict[str, Any]] = []
+    for item in raw_habits:
+        if not isinstance(item, dict):
+            continue
+        title = redact_sensitive(str(item.get("title") or "")).strip()
+        rule = redact_sensitive(str(item.get("rule") or "")).strip()
+        if len(title) < 4 or len(rule) < 8:
+            continue
+        dom = str(item.get("domain") or "").strip()
+        if dom not in store["domains"]:
+            dom = infer_domain(title + " " + rule, store["domains"])
+        ev_cnt = max(1, int(item.get("evidence_count") or 1))
+        prio = "hard" if (str(item.get("priority", "")).lower() == "hard" or ev_cnt >= 2) else "preference"
+        sig_hash = hashlib.sha256(f"sem:{dom}:{rule}".encode("utf-8")).hexdigest()[:16]
+        candidates.append({
+            "candidate_id": f"SEM-{len(candidates) + 1:03d}",
+            "domain": dom,
+            "title": title[:60],
+            "rule": rule,
+            "check_rule": redact_sensitive(str(item.get("check_rule") or "")).strip(),
+            "anti_pattern": redact_sensitive(str(item.get("anti_pattern") or "")).strip(),
+            "cues": ["semantic_distill"],
+            "occurrences": ev_cnt,
+            "suggested_priority": prio,
+            "hashes": [sig_hash],
+        })
+
+    cand_json_path = staging_dir / f"semantic_candidates_{day}.json"
+    digest_md_path = staging_dir / f"semantic_digest_{day}.md"
+    payload = {
+        "date": day,
+        "generated_at": now_iso(),
+        "mode": "semantic-mine",
+        "model": model,
+        "endpoint": endpoint if host in LOCALHOST_HOSTS else "<remote-opted-in>",
+        "sessions_scanned": len(files),
+        "messages_analyzed": len(redacted_msgs),
+        "candidates_count": len(candidates),
+        "candidates": candidates,
+    }
+    cand_json_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    md = [
+        f"# 语义深度复盘习惯简报（{day}）",
+        "",
+        f"> **模型**：`{model}` ｜ **扫描对话**：{len(files)} 份（脱敏发言 {len(redacted_msgs)} 条）｜ **提炼候选**：{len(candidates)} 条",
+        "",
+    ]
+    if not candidates:
+        md.append("- 本次语义复盘未发现新的隐性可复用习惯。")
+    else:
+        for c in candidates:
+            badge = "🔴 建议硬规矩" if c["suggested_priority"] == "hard" else "🟡 建议偏好"
+            md.append(f"- **[{c['candidate_id']}] {badge}｜`{c['domain']}`**：**{c['title']}**  \n  *规则*：{c['rule']}")
+            if c.get("check_rule"):
+                md.append(f"  *自检*：{c['check_rule']}")
+        md.extend([
+            "",
+            "## 一键采纳",
+            f"- `python3 \"{pathlib.Path(__file__).resolve()}\" adopt --file \"{cand_json_path}\" --all`",
+        ])
+    digest_md_path.write_text("\n".join(md) + "\n", encoding="utf-8")
+    return {
+        "status": "OK",
+        "sessions_scanned": len(files),
+        "messages_analyzed": len(redacted_msgs),
+        "candidates_count": len(candidates),
+        "candidates_file": str(cand_json_path),
+        "digest_file": str(digest_md_path),
+        "candidates": candidates,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
     parser = argparse.ArgumentParser(description="Habit-Evolver: Local adaptive work-habit self-evolution CLI.")
     parser.add_argument("--memory-dir", type=pathlib.Path, default=default_memory_dir())
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -1073,9 +1564,20 @@ def main(argv: list[str] | None = None) -> int:
     p_chk.add_argument("--task", required=True)
     p_chk.add_argument("--domains", nargs="*", default=[])
 
-    p_mine = sub.add_parser("mine-daily", help="Read-only scan recent local sessions into a daily staging digest.")
+    p_mine = sub.add_parser("mine-daily", help="Read-only scan recent local sessions into a daily staging digest (0-token).")
     p_mine.add_argument("--lookback-hours", type=int, default=24)
     p_mine.add_argument("--roots", nargs="*", type=pathlib.Path, default=[])
+
+    p_sem = sub.add_parser("semantic-mine", help="Optional semantic distillation via local Ollama or exported prompt.")
+    p_sem.add_argument("--lookback-hours", type=int, default=24)
+    p_sem.add_argument("--roots", nargs="*", type=pathlib.Path, default=[])
+    p_sem.add_argument("--base-url", default="http://127.0.0.1:11434/v1")
+    p_sem.add_argument("--model", default="qwen2.5:7b")
+    p_sem.add_argument("--api-key-env", default="OPENAI_API_KEY")
+    p_sem.add_argument("--allow-remote", action="store_true")
+    p_sem.add_argument("--export-prompt-only", action="store_true")
+    p_sem.add_argument("--timeout", type=int, default=90)
+    p_sem.add_argument("--max-messages", type=int, default=60)
 
     p_ad = sub.add_parser("adopt", help="Adopt selected or all staged candidates into active habits.")
     p_ad.add_argument("--file", required=True, type=pathlib.Path)
@@ -1084,12 +1586,20 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("rollback", help="Rollback habits store to the latest backup snapshot.")
 
-    p_sch = sub.add_parser("install-schedule", help="Install daily local habit mining (macOS launchd / Linux cron).")
+    p_sch = sub.add_parser("install-schedule", help="Install daily local habit mining (macOS launchd / Linux cron / Windows Task Scheduler).")
     p_sch.add_argument("--hour", type=int, default=23)
     p_sch.add_argument("--minute", type=int, default=30)
+    p_sch.add_argument("--platform", choices=["auto", "macos", "linux", "windows"], default="auto")
     p_sch.add_argument("--dry-run", action="store_true")
 
-    sub.add_parser("uninstall-schedule", help="Remove daily local habit mining schedule.")
+    p_usch = sub.add_parser("uninstall-schedule", help="Remove daily local habit mining schedule.")
+    p_usch.add_argument("--platform", choices=["auto", "macos", "linux", "windows"], default="auto")
+
+    p_hk = sub.add_parser("install-hooks", help="Install native auto-trigger rules/hooks across Antigravity, Cursor, Claude Code & Codex.")
+    p_hk.add_argument("--clients", nargs="*", default=["auto"], help="auto | all | antigravity | cursor | claude | codex")
+    p_hk.add_argument("--rules-dir", type=pathlib.Path, default=None)
+
+    sub.add_parser("uninstall-hooks", help="Cleanly remove Habit-Evolver native rules and hooks.")
     sub.add_parser("status", help="Show active domains, habits summary, and latest daily digest.")
 
     args = parser.parse_args(argv)
@@ -1139,6 +1649,22 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0
 
+    if args.cmd == "semantic-mine":
+        res = semantic_mine_candidates(
+            args.memory_dir,
+            lookback_hours=args.lookback_hours,
+            extra_roots=args.roots or None,
+            base_url=args.base_url,
+            model=args.model,
+            api_key_env=args.api_key_env,
+            allow_remote=args.allow_remote,
+            export_prompt_only=args.export_prompt_only,
+            timeout=args.timeout,
+            max_messages=args.max_messages,
+        )
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0 if res.get("status") not in {"REMOTE_BLOCKED", "ENDPOINT_UNREACHABLE"} else 2
+
     if args.cmd == "adopt":
         res = adopt_candidates(args.memory_dir, args.file, ids=args.ids, adopt_all=args.adopt_all)
         print(json.dumps(res, indent=2, ensure_ascii=False))
@@ -1150,12 +1676,27 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.cmd == "install-schedule":
-        res = install_schedule(args.memory_dir, hour=args.hour, minute=args.minute, dry_run=args.dry_run)
+        res = install_schedule(
+            args.memory_dir,
+            hour=args.hour,
+            minute=args.minute,
+            dry_run=args.dry_run,
+            target_platform=args.platform,
+        )
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0
 
     if args.cmd == "uninstall-schedule":
-        print(json.dumps(uninstall_schedule(), indent=2, ensure_ascii=False))
+        print(json.dumps(uninstall_schedule(target_platform=args.platform), indent=2, ensure_ascii=False))
+        return 0
+
+    if args.cmd == "install-hooks":
+        res = install_native_hooks(clients=args.clients, rules_dir=args.rules_dir)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0
+
+    if args.cmd == "uninstall-hooks":
+        print(json.dumps(uninstall_native_hooks(), indent=2, ensure_ascii=False))
         return 0
 
     if args.cmd == "status":

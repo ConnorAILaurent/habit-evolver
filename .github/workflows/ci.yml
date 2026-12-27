@@ -6,10 +6,11 @@ on:
   pull_request:
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
+  test-unix:
+    runs-on: ${{ matrix.os }}
     strategy:
       matrix:
+        os: [ubuntu-latest, macos-latest]
         python-version: ["3.10", "3.12", "3.14"]
     steps:
       - uses: actions/checkout@v4
@@ -18,11 +19,48 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Run unittest suite
         run: python3 -m unittest discover -s tests -v
-      - name: Smoke test installer in isolated HOME
+      - name: Smoke test installer with native hooks in isolated HOME
         run: |
           TMP_HOME=$(mktemp -d)
-          HOME="$TMP_HOME" bash ./install.sh --preset auto --with-rule
+          mkdir -p "$TMP_HOME/.claude" "$TMP_HOME/.cursor" "$TMP_HOME/.codex"
+          HOME="$TMP_HOME" bash ./install.sh --preset auto --with-hooks
           HOME="$TMP_HOME" python3 "$TMP_HOME/.agents/skills/habit-evolver/scripts/habit_evolver.py" status
           HOME="$TMP_HOME" python3 "$TMP_HOME/.agents/skills/habit-evolver/scripts/habit_evolver.py" guide --task "汇报PPT与产品网页"
+          test -f "$TMP_HOME/.gemini/config/rules/habit-evolver.md"
+          test -f "$TMP_HOME/.cursor/rules/habit-evolver.mdc"
+          test -f "$TMP_HOME/.claude/settings.json"
+          test -f "$TMP_HOME/.codex/AGENTS.md"
           HOME="$TMP_HOME" bash ./uninstall.sh --purge-data
           rm -rf "$TMP_HOME"
+
+  test-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run unittest suite on Windows
+        shell: pwsh
+        run: python -m unittest discover -s tests -v
+      - name: Smoke test Windows PowerShell installer & uninstaller
+        shell: pwsh
+        run: |
+          $tmpHome = Join-Path $env:RUNNER_TEMP "he_win_smoke"
+          New-Item -ItemType Directory -Force -Path (Join-Path $tmpHome ".claude"), (Join-Path $tmpHome ".cursor"), (Join-Path $tmpHome ".codex") | Out-Null
+          $oldProfile = $env:USERPROFILE
+          $oldHome = $env:HOME
+          $env:USERPROFILE = $tmpHome
+          $env:HOME = $tmpHome
+          try {
+            & .\install.ps1 -Preset auto -WithHooks
+            python (Join-Path $tmpHome ".agents\skills\habit-evolver\scripts\habit_evolver.py") status
+            python (Join-Path $tmpHome ".agents\skills\habit-evolver\scripts\habit_evolver.py") guide --task "Quarterly report and slides"
+            if (-not (Test-Path (Join-Path $tmpHome ".cursor\rules\habit-evolver.mdc"))) { throw "Cursor rule missing" }
+            if (-not (Test-Path (Join-Path $tmpHome ".claude\settings.json"))) { throw "Claude hook missing" }
+            & .\uninstall.ps1 -PurgeData
+          } finally {
+            $env:USERPROFILE = $oldProfile
+            $env:HOME = $oldHome
+            Remove-Item -Recurse -Force $tmpHome -ErrorAction SilentlyContinue
+          }

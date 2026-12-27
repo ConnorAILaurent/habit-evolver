@@ -66,9 +66,12 @@
 ### 3. 反膨胀智能合并 + 两次重复自动升硬规矩
 当新捕获的要求与同分区既有习惯语义高度相似时，引擎自动合并更新并累加 `repeat_count`，绝不越积越乱；只要同类毛病被你重复纠正 **≥2 次**，自动晋升为 **`🔴 硬规矩`**，后续在自检清单中强制标记为 `【必检硬规矩】`。
 
-### 4. 每日定时自动学习（本地静默挖掘 + 可选 AI 深度复盘）
-- **零 Token 本地定时挖掘**：`install-schedule --hour 23 --minute 30` 自动注册 **macOS LaunchAgent（`launchd`，电脑夜间休眠错过也会在次日开盖自动补跑）** 或 **Linux `crontab`**，只读扫描最近 24h 本机 Antigravity / Codex / Claude Code 对话日志，自动脱敏并生成 `~/.habit-evolver/staging/daily_digest_YYYY-MM-DD.md` 待你审阅采纳。
-- **AI 语义深度复盘**：附带开箱即用的 [Antigravity `/automation` 提示词模板](skill/references/automation-prompt.md)，让 AI 每晚结合完整语义精炼你的新习惯，并保留历史快照支持随时 `rollback`。
+### 4. 每日定时自动学习（零 Token 本地挖掘 + 可选语义深度精炼）
+- **零 Token 全平台本地定时挖掘**：`install-schedule --hour 23 --minute 30` 原生支持 **macOS LaunchAgent（`launchd`，电脑夜间休眠错过也会在次日开盖自动补跑）**、**Linux `crontab`** 与 **Windows Task Scheduler（`schtasks`，免管理员权限）**，只读扫描最近 24h 本机对话日志，自动脱敏并生成 `~/.habit-evolver/staging/daily_digest_YYYY-MM-DD.md` 待你审阅采纳。
+- **可选语义深度精炼（`semantic-mine`，捕获隐性审美与表达偏好）**：
+  - **零 API 导出模式（`--export-prompt-only`）**：把近 24h 脱敏对话整理成一份精炼提示词落盘 `staging/semantic_prompt_YYYY-MM-DD.md`，直接丢给当前 AI 即可提炼未说“记住/不要”的隐性品味偏好；
+  - **本机离线 Ollama 模式（默认 `http://127.0.0.1:11434/v1`）**：纯标准库调用本机 Ollama 自动产出结构化候选；默认**拒绝任何非本机地址**（除非显式传 `--allow-remote`）防止数据意外外发。
+  - 同时附带开箱即用的 [Antigravity `/automation` 提示词模板](skill/references/automation-prompt.md)，每次入库自动保留 25 份快照随时 `rollback`。
 
 ---
 
@@ -89,9 +92,9 @@
 
 ### 方式 A：直接交给你的 AI Agent 自动安装（零命令行，最简单）
 
-下载本仓库（或从 [Releases](https://github.com/ConnorAILaurent/habit-evolver/releases) 下载最新 `.zip` 解压），把 `habit-evolver` 文件夹发给你的 **Antigravity / Codex / Claude Code**，直接复制这句话：
+下载本仓库（或从 [Releases](https://github.com/ConnorAILaurent/habit-evolver/releases) 下载最新 `.zip` 解压），把 `habit-evolver` 文件夹发给你的 **Antigravity / Codex / Claude Code / Cursor**，直接复制这句话：
 
-> **“帮我运行这个文件夹里的 `./install.sh --preset auto --with-rule --schedule 23:30` 安装 Habit-Evolver，并按 `skill/references/automation-prompt.md` 帮我开启每晚自动学习工作习惯。”**
+> **“帮我按我当前系统运行这个文件夹里的 `./install.sh --preset auto --with-hooks --schedule 23:30`（Windows 运行 `install.ps1 -Preset auto -WithHooks -Schedule 23:30`）安装 Habit-Evolver，并开启每晚自动学习工作习惯。”**
 
 ### 方式 B：终端一键安装（macOS / Linux）
 
@@ -99,10 +102,21 @@
 git clone https://github.com/ConnorAILaurent/habit-evolver.git
 cd habit-evolver
 
-# 通用自适应安装（推荐所有人）+ 安装 Antigravity 自动触发规则 + 开启每晚 23:30 本地学习
-./install.sh --preset auto --with-rule --schedule 23:30
+# 通用自适应安装 + 多端原生自动触发规则/Hook（Antigravity/Cursor/Claude Code/Codex）+ 每晚 23:30 本地学习
+./install.sh --preset auto --with-hooks --schedule 23:30
 ```
 
+### 方式 C：Windows 原生一键安装（PowerShell 5.1 / 7+，免管理员权限）
+
+```powershell
+git clone https://github.com/ConnorAILaurent/habit-evolver.git
+cd habit-evolver
+
+# 通用自适应安装 + 多端原生 Hook/规则 + Windows 计划任务每日 23:30 自动学习
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Preset auto -WithHooks -Schedule 23:30
+```
+
+> 若只想仅装 Antigravity 规则，把 `--with-hooks` 换为 `--with-rule` 即可；卸载运行 `./uninstall.sh`（或 `.\uninstall.ps1`），默认保留 `~/.habit-evolver/` 中的全部个人习惯数据。
 > 若想手动指定某行业预设，可把 `--preset auto` 换成 `general`、`academic-research`、`business-finance`、`product-engineering`、`legal-consulting` 或 `content-teaching`。
 
 ---
@@ -153,14 +167,14 @@ cd habit-evolver
 
 ## 多端兼容矩阵
 
-| AI 客户端 | 自动安装与链接位置 | 支持方式 |
+| AI 客户端 | 自动安装与原生挂载位置 | 原生触发方式（`--with-hooks`） |
 |---|---|---|
-| **Antigravity** | `~/.gemini/config/skills/habit-evolver` + `~/.gemini/config/rules/habit-evolver.md` | 标准 `SKILL.md` + `always_on` 自动触发规则 + 原生 `automation` |
-| **OpenAI Codex** | `~/.agents/skills/habit-evolver` | 标准 `SKILL.md`（权威源目录） |
-| **Claude Code** | `~/.claude/skills/habit-evolver` | 自动软链同源 + 日志自动挖掘 |
-| **Cursor** | `~/.cursor/skills/habit-evolver` | 自动软链同源 |
-| **Gemini CLI** | `~/.gemini/skills/habit-evolver` | 自动软链同源 |
-| **Windsurf** | `~/.codeium/windsurf/skills/habit-evolver` | 自动软链同源 |
+| **Antigravity** | `~/.gemini/config/skills/habit-evolver` + `~/.gemini/config/rules/habit-evolver.md` | 标准 `SKILL.md` + `always_on` 全局规则 + 原生 `automation` |
+| **Claude Code** | `~/.claude/skills/habit-evolver` + `~/.claude/settings.json` | 无损合入原生 **`UserPromptSubmit` Hook**（`claude_hook.py`，fail-open 自动注入规范） |
+| **Cursor** | `~/.cursor/skills/habit-evolver` + `~/.cursor/rules/habit-evolver.mdc` | 自动安装原生 **`.mdc`（`alwaysApply: true`）** 规则 |
+| **OpenAI Codex** | `~/.agents/skills/habit-evolver` + `~/.codex/AGENTS.md` | 权威源目录 + 隔离标记块安全挂载（不改动既有规则，卸载干净移除） |
+| **Gemini CLI** | `~/.gemini/skills/habit-evolver` | 自动软链 / Junction 同源 |
+| **Windsurf** | `~/.codeium/windsurf/skills/habit-evolver` | 自动软链 / Junction 同源 |
 
 ---
 
@@ -179,10 +193,13 @@ python3 "$CLI" add --domain documents_and_reports --title "..." --rule "..." --p
 python3 "$CLI" guide --task "写年度总结文档和汇报PPT" --top-k 12          # 开工前生成个人规范指引块
 python3 "$CLI" recall --query "写年度总结文档和汇报PPT" --top-k 10          # 开工前原始 JSON 召回
 python3 "$CLI" checklist --task "年度总结文档与汇报PPT"                     # 交稿前自检清单
-python3 "$CLI" mine-daily --lookback-hours 24                            # 手动挖掘最近 24h 对话
+python3 "$CLI" mine-daily --lookback-hours 24                            # 零 Token 挖掘最近 24h 对话
+python3 "$CLI" semantic-mine --lookback-hours 24 --export-prompt-only    # 导出脱敏语义复盘提示词（零 API）
+python3 "$CLI" semantic-mine --lookback-hours 24 --model qwen2.5:7b      # 可选：离线调用本机 Ollama 语义精炼
 python3 "$CLI" adopt --file ~/.habit-evolver/staging/candidates_YYYY-MM-DD.json --all
 python3 "$CLI" rollback                                                  # 一键回滚上一版快照
-python3 "$CLI" install-schedule --hour 23 --minute 30                    # 开启每日定时学习
+python3 "$CLI" install-hooks --clients auto                              # 挂载 Antigravity/Cursor/Claude/Codex 原生触发
+python3 "$CLI" install-schedule --hour 23 --minute 30                    # 开启每日定时学习（macOS/Linux/Windows）
 python3 "$CLI" uninstall-schedule                                        # 关闭定时任务
 ```
 
@@ -192,18 +209,23 @@ python3 "$CLI" uninstall-schedule                                        # 关�
 habit-evolver/
 ├── assets/
 │   ├── banner.svg                      # 通用版高清矢量 Banner
-│   └── loop-diagram.svg                # 四步自适应进化闭环图
-├── install.sh                          # 跨端一键安装脚本（零 sudo）
-├── uninstall.sh                        # 安全卸载脚本（默认保留用户数据）
+│   ├── loop-diagram.svg                # 四步自适应进化闭环图
+│   └── social-preview.png              # 1280×640 社交分享预览卡片
+├── docs/index.html                     # GitHub Pages 双语交互体验主页
+├── install.sh / uninstall.sh           # macOS / Linux 跨端安装与安全卸载脚本
+├── install.ps1 / uninstall.ps1         # Windows PowerShell 原生安装与安全卸载脚本
 ├── skill/
 │   ├── SKILL.md                        # 标准跨端 Agent Skill 说明书
 │   ├── scripts/habit_evolver.py        # 核心自适应引擎（纯 Python 标准库）
+│   ├── scripts/claude_hook.py          # Claude Code 原生 UserPromptSubmit Hook
 │   └── references/automation-prompt.md # Antigravity 每日定时复盘模板
 ├── rules/
-│   └── antigravity-habit-evolver.md    # 可选 Antigravity always_on 自动规则
+│   ├── antigravity-habit-evolver.md    # Antigravity always_on 自动规则
+│   ├── cursor-habit-evolver.mdc        # Cursor alwaysApply 原生 .mdc 规则
+│   └── codex-agents-block.md           # Codex AGENTS.md 隔离标记规则块
 ├── presets/                            # 多行业平等可选预设（仅分区名与关键词）
-├── tests/test_habit_evolver.py         # 自动化单元测试
-└── .github/workflows/ci.yml            # GitHub Actions 跨版本 CI
+├── tests/test_habit_evolver.py         # 跨平台自动化单元测试（7 组）
+└── .github/workflows/ci.yml            # Ubuntu / macOS / Windows 三系统 CI
 ```
 
 </details>

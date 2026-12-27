@@ -6,7 +6,7 @@ description: >
   code, emails, or other files — so the agent loads a personalized task guidance block before starting, avoids repeating past mistakes,
   self-checks outputs before handoff, captures reusable corrections (auto-promoting repeated corrections to hard rules), and evolves daily.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # Habit-Evolver（全领域通用 · 个人经验与工作习惯自进化技能）
@@ -82,8 +82,15 @@ python3 scripts/habit_evolver.py init --preset auto
 # 手动挖掘最近 24 小时本机对话中的高频纠错信号（只读扫描 + 自动脱敏 + 生成待确认简报）
 python3 scripts/habit_evolver.py mine-daily --lookback-hours 24
 
-# 开启每日 23:30 本地定时学习（macOS launchd / Linux cron）
+# 开启每日 23:30 本地定时学习（macOS launchd / Linux cron / Windows Task Scheduler）
 python3 scripts/habit_evolver.py install-schedule --hour 23 --minute 30
+
+# 可选：跨端原生自动触发规则与 Hook 挂载（Antigravity / Cursor .mdc / Claude Code UserPromptSubmit / Codex AGENTS.md）
+python3 scripts/habit_evolver.py install-hooks --clients auto
+
+# 可选：语义级习惯精炼（默认 100% 离线本机 Ollama，或 --export-prompt-only 导出脱敏提示词给当前 AI）
+python3 scripts/habit_evolver.py semantic-mine --lookback-hours 24 --export-prompt-only
+python3 scripts/habit_evolver.py semantic-mine --lookback-hours 24 --model qwen2.5:7b
 
 # 查看状态、采纳确认条目、或随时一键回滚
 python3 scripts/habit_evolver.py status

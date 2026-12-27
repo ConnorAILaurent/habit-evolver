@@ -1,0 +1,13 @@
+---
+description: Habit-Evolver local personal deliverable standards & self-evolution workflow (auto-applied for documents, slides, spreadsheets, videos, web UI, and code)
+alwaysApply: true
+---
+
+# Habit-Evolver — Local Experience-Learning Rule (Cursor)
+
+When creating, editing, or reviewing any recurring deliverable (documents, reports, slide decks, spreadsheets, videos, product specs, web UI, or code), apply the local Habit-Evolver loop if `~/.habit-evolver/habits_store.json` exists:
+
+1. **Pre-Task Guidance**: Run `python3 ~/.agents/skills/habit-evolver/scripts/habit_evolver.py guide --task "<brief deliverable description>" --top-k 10` before drafting and honor all matched Hard Rules and Preferences.
+2. **Pre-Delivery Checklist**: Run `checklist --task "<brief deliverable description>"` before finalizing output and resolve any misses first.
+3. **Capture Reusable Corrections**: When the user states an explicit standing rule ("always / never / remember / 以后一律 / 记住"), abstract the rule cleanly (never store secrets or confidential client data) and persist it with `habit_evolver.py add`. For implicit reusable style/format corrections, briefly ask at the end whether to save it locally.
+4. **Privacy Boundary**: All data stays 100% local under `~/.habit-evolver/`. Never upload user habits or transcripts to external services.

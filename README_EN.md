@@ -37,26 +37,35 @@ Instead of repeating the same formatting, structural, visual, and stylistic corr
 1. **Universal 9-Bucket Core + Adaptive Growth**: Ships with 9 universal deliverable buckets (`documents_and_reports`, `slides_and_visuals`, `spreadsheets_and_data`, `video_and_media`, `product_and_web`, `code_and_engineering`, `tone_and_taboos`, `workflow_and_files`, `general`). In `--preset auto` mode, it also unlocks vertical domain packs organically from your own work (`academic-research`, `business-finance`, `product-engineering`, `legal-consulting`, `content-teaching`), plus unlimited custom buckets via `add-domain`.
 2. **Pre-Task Autonomous Guidance (`guide` & `recall`)**: Mixed Chinese/English BM25 retrieval assembles a crisp guidance block (`Hard Rules` + `Preferences` + `Past Pitfalls` + `Self-Check Items`) steering the LLM before it writes a single line.
 3. **Pre-Delivery Self-Check (`checklist`)**: Generates a concrete deliverable checklist from your personal standards so the agent catches and fixes deviations *before* replying.
-4. **Anti-Bloat Merging, 2-Strike Promotion & Daily Mining**: Near-duplicate corrections merge automatically; any requirement repeated **≥ 2 times** auto-promotes to a **`hard` rule**. Daily local mining (`mine-daily` + `install-schedule`) scans recent sessions read-only with PII redaction and writes a reviewable staging digest.
+4. **Anti-Bloat Merging, 2-Strike Promotion & Daily Mining (Heuristic + Optional Semantic Mode)**: Near-duplicate corrections merge automatically; any requirement repeated **≥ 2 times** auto-promotes to a **`hard` rule**. Daily zero-token mining (`mine-daily` + `install-schedule` across **macOS `launchd`**, **Linux `cron`**, and **Windows Task Scheduler**) scans recent sessions read-only with PII redaction. Need deeper distillation of implicit aesthetic/style nuances? Use optional `semantic-mine` via offline local Ollama (`127.0.0.1:11434`) or `--export-prompt-only` (zero API calls, strict localhost privacy firewall).
 
 ---
 
 ## Quick Start
 
-### Option 1: Let Your AI Agent Install It
+### Option 1: Let Your AI Agent Install It (Zero CLI)
 
-Clone or download the latest release from [Releases](https://github.com/ConnorAILaurent/habit-evolver/releases), pass the folder to Antigravity / Codex / Claude Code, and say:
+Clone or download the latest release from [Releases](https://github.com/ConnorAILaurent/habit-evolver/releases), pass the folder to Antigravity / Codex / Claude Code / Cursor, and say:
 
-> *"Run `./install.sh --preset auto --with-rule --schedule 23:30` inside this folder to install Habit-Evolver, and configure daily habit reflection using `skill/references/automation-prompt.md`."*
+> *"Run `./install.sh --preset auto --with-hooks --schedule 23:30` (or `install.ps1 -Preset auto -WithHooks -Schedule 23:30` on Windows) inside this folder to install Habit-Evolver with native client hooks and nightly learning."*
 
-### Option 2: Terminal One-Liner (macOS / Linux)
+### Option 2: macOS / Linux Terminal One-Liner
 
 ```bash
 git clone https://github.com/ConnorAILaurent/habit-evolver.git
 cd habit-evolver
 
-# Universal adaptive install + Antigravity always-on rule + nightly 23:30 local mining
-./install.sh --preset auto --with-rule --schedule 23:30
+# Universal adaptive install + native auto-trigger hooks (Antigravity / Cursor / Claude Code / Codex) + nightly 23:30 mining
+./install.sh --preset auto --with-hooks --schedule 23:30
+```
+
+### Option 3: Native Windows PowerShell (No Admin Required)
+
+```powershell
+git clone https://github.com/ConnorAILaurent/habit-evolver.git
+cd habit-evolver
+
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Preset auto -WithHooks -Schedule 23:30
 ```
 
 ---
@@ -73,10 +82,14 @@ python3 "$CLI" guide --task "quarterly report document, video script, and landin
 python3 "$CLI" recall --query "quarterly report document and presentation slides"
 python3 "$CLI" checklist --task "Q4 executive report and slide deck"
 python3 "$CLI" mine-daily --lookback-hours 24
+python3 "$CLI" semantic-mine --lookback-hours 24 --export-prompt-only
+python3 "$CLI" semantic-mine --lookback-hours 24 --model qwen2.5:7b
+python3 "$CLI" install-hooks --clients auto
+python3 "$CLI" install-schedule --hour 23 --minute 30
 python3 "$CLI" adopt --file ~/.habit-evolver/staging/candidates_YYYY-MM-DD.json --all
 python3 "$CLI" rollback
 
-# Run automated test suite
+# Run automated cross-platform test suite
 python3 -m unittest discover -s tests -v
 ```
 

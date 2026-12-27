@@ -22,6 +22,7 @@ done
 CANONICAL_DIR="$HOME/.agents/skills/habit-evolver"
 if [[ -f "$CANONICAL_DIR/scripts/habit_evolver.py" ]]; then
   python3 "$CANONICAL_DIR/scripts/habit_evolver.py" uninstall-schedule >/dev/null 2>&1 || true
+  python3 "$CANONICAL_DIR/scripts/habit_evolver.py" uninstall-hooks >/dev/null 2>&1 || true
 fi
 
 for p in \
@@ -31,6 +32,7 @@ for p in \
   "$HOME/.cursor/skills/habit-evolver" \
   "$HOME/.codeium/windsurf/skills/habit-evolver" \
   "$HOME/.gemini/config/rules/habit-evolver.md" \
+  "$HOME/.cursor/rules/habit-evolver.mdc" \
   "$CANONICAL_DIR"
 do
   if [[ -L "$p" || -e "$p" ]]; then
