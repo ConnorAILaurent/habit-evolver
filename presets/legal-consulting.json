@@ -1,0 +1,14 @@
+{
+  "name": "legal-consulting",
+  "description": "法务合同审阅与管理咨询交付分区预设",
+  "domains": {
+    "legal_contracts": {
+      "title": "法务合同与合规审阅（Legal & Compliance）",
+      "keywords": ["合同", "条款", "违约", "免责", "法务", "合规", "审查", "协议", "legal", "clause"]
+    },
+    "consulting_advisory": {
+      "title": "管理咨询与客户交付（Consulting & Client Delivery）",
+      "keywords": ["咨询", "战略", "诊断", "客户汇报", "mece", "金字塔", "交付物", "consulting"]
+    }
+  }
+}

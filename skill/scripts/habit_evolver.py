@@ -49,59 +49,71 @@ from typing import Any
 
 
 CORE_DOMAINS: dict[str, dict[str, Any]] = {
-    "format_deliverable": {
-        "title": "文件成品与格式排版（Format & Deliverables）",
+    "documents_and_reports": {
+        "title": "文档与报告撰写（Documents & Reports）",
         "keywords": [
-            "word", "docx", "pdf", "ppt", "pptx", "excel", "xlsx", "csv",
-            "表格", "字体", "字号", "行距", "对齐", "页边距", "标题", "编号",
-            "小数", "单位", "亿元", "万元", "图表", "配色", "目录", "排版", "format", "layout", "table",
+            "文档", "报告", "方案", "总结", "周报", "纪要", "word", "docx", "pdf", "markdown",
+            "大纲", "结构", "结论先行", "摘要", "标题", "层级", "字体", "字号", "行距", "对齐",
+            "页边距", "目录", "排版", "document", "report", "outline", "summary", "layout",
         ],
     },
-    "structure_and_logic": {
-        "title": "内容结构与论证逻辑（Structure & Logic）",
+    "slides_and_visuals": {
+        "title": "PPT 汇报与图文视觉（Slides & Visuals）",
         "keywords": [
-            "结构", "大纲", "结论先行", "逻辑", "框架", "摘要", "总结", "对比",
-            "风险提示", "依据", "论据", "层级", "章节", "outline", "summary", "structure",
+            "ppt", "pptx", "幻灯片", "演示", "汇报", "答辩", "slides", "deck", "图表", "配图",
+            "海报", "封面", "配色", "版式", "布局", "卡片", "字重", "页数", "演讲备注", "chart", "figure",
+        ],
+    },
+    "spreadsheets_and_data": {
+        "title": "表格与数据交付（Spreadsheets & Data）",
+        "keywords": [
+            "表格", "excel", "xlsx", "csv", "数据", "口径", "单位", "亿元", "万元", "百分比",
+            "小数", "保留", "公式", "汇总", "核对", "table", "spreadsheet", "metric", "decimal",
+        ],
+    },
+    "video_and_media": {
+        "title": "视频、动效与音频制作（Video & Media）",
+        "keywords": [
+            "视频", "剪辑", "动效", "动画", "分镜", "画幅", "比例", "9:20", "16:9", "字幕", "口播",
+            "配音", "音效", "bgm", "转场", "片尾", "remotion", "mp4", "video", "motion", "audio",
+        ],
+    },
+    "product_and_web": {
+        "title": "产品、网页与交互体验（Product & Web）",
+        "keywords": [
+            "产品", "网页", "网站", "前端", "页面", "app", "小程序", "界面", "ui", "ux", "交互",
+            "原型", "落地页", "prd", "响应式", "设计", "按钮", "导航", "web", "product", "frontend",
+        ],
+    },
+    "code_and_engineering": {
+        "title": "代码与工程规范（Code & Engineering）",
+        "keywords": [
+            "代码", "脚本", "编程", "重构", "测试", "接口", "api", "依赖", "注释", "目录",
+            "复现", "日志", "git", "code", "test", "debug", "architecture",
         ],
     },
     "tone_and_taboos": {
         "title": "表达语气、用词与禁忌（Tone & Taboos）",
         "keywords": [
-            "语气", "口吻", "官方", "啰嗦", "精简", "克制", "专业", "套话",
+            "语气", "口吻", "官方", "啰嗦", "精简", "克制", "专业", "套话", "邮件",
             "破折号", "引号", "称呼", "落款", "翻译", "禁忌", "ai味", "tone", "concise", "style",
         ],
     },
+    "workflow_and_files": {
+        "title": "个人工作流与文件管理（Workflow & Files）",
+        "keywords": [
+            "流程", "步骤", "文件", "命名", "归类", "目录", "版本", "备份", "确认", "清单",
+            "自检", "习惯", "提醒", "workflow", "checklist", "naming", "folder",
+        ],
+    },
     "general": {
-        "title": "通用工作流与协作习惯（General Workflow）",
-        "keywords": ["流程", "步骤", "确认", "清单", "习惯", "提醒", "workflow", "checklist"],
+        "title": "其他通用个人经验（General Experience）",
+        "keywords": ["通用", "默认", "规则", "经验", "general", "habit"],
     },
 }
 
 BUILTIN_PRESETS: dict[str, dict[str, dict[str, Any]]] = {
     "general": {},
-    "finance-primary-market": {
-        "financial_report": {
-            "title": "金融报告与行业研究（Financial Reports & Research）",
-            "keywords": [
-                "财报", "研报", "金融报告", "估值", "dcf", "pe", "pb", "ev/ebitda",
-                "营收", "净利", "毛利", "现金流", "财务", "宏观", "债券", "利率", "投研", "行研",
-            ],
-        },
-        "real_estate": {
-            "title": "房产与不动产分析（Real Estate & Property Analysis）",
-            "keywords": [
-                "房产", "地产", "不动产", "楼盘", "住宅", "商业地产", "写字楼",
-                "租金", "回报率", "拿地", "土拍", "容积率", "去化", "房价", "物业", "reits", "cap rate",
-            ],
-        },
-        "primary_market": {
-            "title": "金融一级市场（Primary Market · PE/VC/M&A/DD）",
-            "keywords": [
-                "一级市场", "募投管退", "尽调", "dd", "投决", "ic", "bp", "融资",
-                "股权", "并购", "m&a", "估值逻辑", "对赌", "退出", "赛道", "标的", "创投", "私募", "pe/vc",
-            ],
-        },
-    },
     "academic-research": {
         "academic_paper": {
             "title": "学术论文与审稿返修（Academic Papers & Peer Review）",
@@ -118,6 +130,29 @@ BUILTIN_PRESETS: dict[str, dict[str, dict[str, Any]]] = {
             ],
         },
     },
+    "business-finance": {
+        "financial_report": {
+            "title": "金融与行业研究（Financial & Industry Analysis）",
+            "keywords": [
+                "财报", "研报", "金融报告", "估值", "dcf", "pe", "pb", "ev/ebitda",
+                "营收", "净利", "毛利", "现金流", "财务", "宏观", "债券", "利率", "投研", "行研",
+            ],
+        },
+        "real_estate": {
+            "title": "房产与不动产分析（Real Estate Analysis）",
+            "keywords": [
+                "房产", "地产", "不动产", "楼盘", "住宅", "商业地产", "写字楼",
+                "租金", "回报率", "拿地", "土拍", "容积率", "去化", "房价", "物业", "reits", "cap rate",
+            ],
+        },
+        "primary_market": {
+            "title": "一级市场与并购尽调（Primary Market · PE/VC/M&A）",
+            "keywords": [
+                "一级市场", "募投管退", "尽调", "dd", "投决", "ic", "bp", "融资",
+                "股权", "并购", "m&a", "估值逻辑", "对赌", "退出", "赛道", "标的", "创投", "私募", "pe/vc",
+            ],
+        },
+    },
     "product-engineering": {
         "product_spec": {
             "title": "产品方案与需求文档（PRD & Product Strategy）",
@@ -128,6 +163,36 @@ BUILTIN_PRESETS: dict[str, dict[str, dict[str, Any]]] = {
             "keywords": ["代码", "接口", "api", "测试", "重构", "性能", "前端", "后端", "架构", "bug"],
         },
     },
+    "legal-consulting": {
+        "legal_contracts": {
+            "title": "法务合同与合规审阅（Legal & Compliance）",
+            "keywords": ["合同", "条款", "违约", "免责", "法务", "合规", "审查", "协议", "legal", "clause"],
+        },
+        "consulting_advisory": {
+            "title": "管理咨询与客户交付（Consulting & Client Delivery）",
+            "keywords": ["咨询", "战略", "诊断", "客户汇报", "mece", "金字塔", "交付物", "consulting"],
+        },
+    },
+    "content-teaching": {
+        "content_creation": {
+            "title": "内容创作与新媒体表达（Content & Media）",
+            "keywords": ["公众号", "小红书", "脚本", "口播", "标题", "封面", "文案", "专栏", "运营"],
+        },
+        "teaching_materials": {
+            "title": "教学讲义与课程材料（Teaching & Coursework）",
+            "keywords": ["教案", "课件", "讲义", "试题", "作业", "课堂", "课程", "syllabus", "lecture"],
+        },
+    },
+}
+
+# Backward-compatible preset aliases
+PRESET_ALIASES: dict[str, str] = {
+    "finance-primary-market": "business-finance",
+    "finance": "business-finance",
+    "research": "academic-research",
+    "engineering": "product-engineering",
+    "legal": "legal-consulting",
+    "content": "content-teaching",
 }
 
 TOKEN_RE = re.compile(r"[a-z0-9_]+|[\u4e00-\u9fff]", re.I)
@@ -186,13 +251,14 @@ def redact_sensitive(text: str) -> str:
 
 
 def text_similarity(a: str, b: str) -> float:
+    """Sørensen-Dice similarity over mixed ZH/EN tokens, ignoring redaction placeholders."""
     clean_a = re.sub(r"\[REDACTED:[A-Z_]+\]", "", a)
     clean_b = re.sub(r"\[REDACTED:[A-Z_]+\]", "", b)
     sa = set(tokenize(clean_a))
     sb = set(tokenize(clean_b))
     if not sa or not sb:
         return 0.0
-    return len(sa & sb) / max(1, len(sa | sb))
+    return (2.0 * len(sa & sb)) / (len(sa) + len(sb))
 
 
 def _default_domains(preset: str = "general") -> dict[str, dict[str, Any]]:
@@ -273,10 +339,20 @@ def save_and_render(memory_dir: pathlib.Path, store: dict[str, Any]) -> None:
         "",
     ]
 
-    # Put domain-specific sections first, then core formatting/tone/general
-    core_order = ["format_deliverable", "structure_and_logic", "tone_and_taboos", "general"]
+    # Put universal deliverable domains first, then dynamically unlocked/custom profession domains
+    core_order = [
+        "documents_and_reports",
+        "slides_and_visuals",
+        "spreadsheets_and_data",
+        "video_and_media",
+        "product_and_web",
+        "code_and_engineering",
+        "tone_and_taboos",
+        "workflow_and_files",
+        "general",
+    ]
     custom_keys = [k for k in domains.keys() if k not in core_order]
-    ordered_keys = custom_keys + [k for k in core_order if k in domains]
+    ordered_keys = [k for k in core_order if k in domains] + custom_keys
 
     for dom_key in ordered_keys:
         meta = domains[dom_key]
@@ -335,12 +411,13 @@ def init_or_bootstrap(
                     store["domains"].setdefault(dk, {"title": dv["title"], "keywords": list(dv["keywords"])})
         store["preset"] = "+".join(detected_presets) if detected_presets else "general"
     else:
-        if preset not in BUILTIN_PRESETS:
+        resolved_preset = PRESET_ALIASES.get(preset, preset)
+        if resolved_preset not in BUILTIN_PRESETS:
             raise ValueError(f"Unknown preset '{preset}'. Choose from: auto, {', '.join(BUILTIN_PRESETS)}")
-        for dk, dv in BUILTIN_PRESETS[preset].items():
+        for dk, dv in BUILTIN_PRESETS[resolved_preset].items():
             store["domains"].setdefault(dk, {"title": dv["title"], "keywords": list(dv["keywords"])})
-        store["preset"] = preset
-        detected_presets.append(preset)
+        store["preset"] = resolved_preset
+        detected_presets.append(resolved_preset)
 
     if profile_name:
         store["profile_name"] = profile_name
@@ -467,7 +544,7 @@ def recall_habits(
     if not target_domains and query_text:
         inferred = infer_domain(query_text, store["domains"])
         target_domains.add(inferred)
-        target_domains.update({"format_deliverable", "structure_and_logic", "tone_and_taboos", "general"})
+        target_domains.update({"documents_and_reports", "tone_and_taboos", "workflow_and_files", "general"})
 
     docs: list[tuple[dict[str, Any], list[str]]] = []
     for h in active:
@@ -503,6 +580,50 @@ def recall_habits(
     scored.sort(key=lambda x: (x[0], int(x[1].get("repeat_count", 1))), reverse=True)
     selected = [{"score": sc, **h} for sc, h in scored[:top_k]]
     return {"count": len(selected), "target_domains": sorted(target_domains), "habits": selected}
+
+
+def build_guidance_block(memory_dir: pathlib.Path, task_desc: str, domains: list[str] | None = None, top_k: int = 12) -> dict[str, Any]:
+    """Generate a structured pre-execution guidance prompt block to steer the LLM autonomously."""
+    recalled = recall_habits(memory_dir, task_desc, domains=domains, top_k=top_k, include_all_hard=True)
+    habits = recalled["habits"]
+    hard = [h for h in habits if h.get("priority") == "hard"]
+    prefs = [h for h in habits if h.get("priority") != "hard"]
+    anti = [h for h in habits if h.get("anti_pattern")]
+
+    lines = [
+        f"# 本次任务个性化规范指引（Task: {task_desc}）",
+        f"> 自动匹配领域：`{', '.join(recalled.get('target_domains', []))}` ｜ 命中经验：{len(habits)} 条",
+        "",
+    ]
+    if not habits:
+        lines.append("- （当前本地习惯库尚未记录该类任务的专属经验；本次执行中若用户给出可复用要求，请主动提醒沉淀。）")
+    else:
+        if hard:
+            lines.append("## 🔴 必守硬规矩（不可违背，严禁重犯老错）")
+            for h in hard:
+                lines.append(f"- **[{h['id']}] {h['title']}**：{h['rule']}")
+            lines.append("")
+        if prefs:
+            lines.append("## 🟡 优先遵循的个性化偏好")
+            for h in prefs:
+                lines.append(f"- **[{h['id']}] {h['title']}**：{h['rule']}")
+            lines.append("")
+        if anti:
+            lines.append("## 🚫 历史踩坑禁区（执行前务必规避）")
+            for h in anti:
+                lines.append(f"- **{h['title']}**：{h['anti_pattern']}")
+            lines.append("")
+        lines.append("## ✅ 交稿前逐项自检标准")
+        for h in habits:
+            lines.append(f"- [ ] `{h['id']}` {h.get('check_rule') or h['rule']}")
+
+    return {
+        "count": len(habits),
+        "target_domains": recalled.get("target_domains", []),
+        "hard_count": len(hard),
+        "preference_count": len(prefs),
+        "markdown": "\n".join(lines).rstrip(),
+    }
 
 
 def build_checklist(memory_dir: pathlib.Path, task_desc: str, domains: list[str] | None = None) -> dict[str, Any]:
@@ -891,7 +1012,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_init = sub.add_parser("init", help="Initialize or auto-bootstrap local habit store.")
-    p_init.add_argument("--preset", default="auto", help="auto | general | finance-primary-market | academic-research | product-engineering")
+    p_init.add_argument("--preset", default="auto", help="auto | general | academic-research | business-finance | product-engineering | legal-consulting | content-teaching")
     p_init.add_argument("--preset-file", type=pathlib.Path, default=None)
     p_init.add_argument("--profile-name", default=None)
 
@@ -914,6 +1035,11 @@ def main(argv: list[str] | None = None) -> int:
     p_rec.add_argument("--query", required=True)
     p_rec.add_argument("--domains", nargs="*", default=[])
     p_rec.add_argument("--top-k", type=int, default=8)
+
+    p_gd = sub.add_parser("guide", help="Generate a structured task guidance block steering the LLM before execution.")
+    p_gd.add_argument("--task", required=True)
+    p_gd.add_argument("--domains", nargs="*", default=[])
+    p_gd.add_argument("--top-k", type=int, default=12)
 
     p_chk = sub.add_parser("checklist", help="Generate pre-delivery self-check list for a task.")
     p_chk.add_argument("--task", required=True)
@@ -968,6 +1094,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "recall":
         res = recall_habits(args.memory_dir, args.query, domains=args.domains or None, top_k=args.top_k)
         print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0
+
+    if args.cmd == "guide":
+        res = build_guidance_block(args.memory_dir, args.task, domains=args.domains or None, top_k=args.top_k)
+        print(res["markdown"])
         return 0
 
     if args.cmd == "checklist":

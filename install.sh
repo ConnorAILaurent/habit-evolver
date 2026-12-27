@@ -4,7 +4,7 @@ set -euo pipefail
 # Habit-Evolver one-command cross-agent local installer (macOS / Linux)
 # Zero sudo required. Zero third-party Python dependencies.
 # Usage:
-#   ./install.sh [--preset auto|general|finance-primary-market|academic-research|product-engineering]
+#   ./install.sh [--preset auto|general|academic-research|business-finance|product-engineering|legal-consulting|content-teaching]
 #                [--with-rule] [--schedule HH:MM] [--memory-dir DIR]
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

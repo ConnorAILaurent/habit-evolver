@@ -21,7 +21,8 @@ jobs:
       - name: Smoke test installer in isolated HOME
         run: |
           TMP_HOME=$(mktemp -d)
-          HOME="$TMP_HOME" bash ./install.sh --preset finance-primary-market --with-rule
+          HOME="$TMP_HOME" bash ./install.sh --preset auto --with-rule
           HOME="$TMP_HOME" python3 "$TMP_HOME/.agents/skills/habit-evolver/scripts/habit_evolver.py" status
+          HOME="$TMP_HOME" python3 "$TMP_HOME/.agents/skills/habit-evolver/scripts/habit_evolver.py" guide --task "汇报PPT与产品网页"
           HOME="$TMP_HOME" bash ./uninstall.sh --purge-data
           rm -rf "$TMP_HOME"

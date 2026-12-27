@@ -1,0 +1,14 @@
+{
+  "name": "product-engineering",
+  "description": "产品策划、交互设计与软件工程行业分区预设",
+  "domains": {
+    "product_spec": {
+      "title": "产品方案与需求文档（PRD & Product Strategy）",
+      "keywords": ["prd", "需求", "用户画像", "竞品", "指标", "roadmap", "上线", "转化率"]
+    },
+    "software_engineering": {
+      "title": "软件工程与代码规范（Software Engineering & QA）",
+      "keywords": ["代码", "接口", "api", "测试", "重构", "性能", "前端", "后端", "架构", "bug"]
+    }
+  }
+}
